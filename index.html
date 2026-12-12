@@ -351,6 +351,12 @@ tr.click:hover td{background:var(--goldsoft)}
 footer{max-width:1380px;padding:8px 28px 32px}
 footer button{border-radius:99px;padding:6px 14px}
 footer button:hover{color:var(--ink);border-color:var(--ink)}
+label.btn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap}
+label.btn:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.att{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.att .ic{flex:none;width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font-size:10.5px;font-weight:800;color:#13295a;background:linear-gradient(135deg,#f0cf86,#c9a24a)}
+.att .btn{min-height:32px;padding:5px 10px}
+td .acts .btn{min-height:32px;padding:5px 10px;font-size:12.5px}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div id="toast" role="status"></div>
@@ -605,6 +611,179 @@ function seedPurchasing() {
   mkPR('RM-CZ', 300, 1, 14, 'Stones for stud earrings');
 }
 
+/* ================= SOM: attachments, OCR, print, Excel ================= */
+const FKEY = 'megah-erp-som-files';
+let FILES = []; try { FILES = JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { FILES = []; }
+function saveFiles() { try { localStorage.setItem(FKEY, JSON.stringify(FILES)); return true; } catch (e) { toast('Browser storage is full: delete some attachments first', true); return false; } }
+const ATT_TYPES = ['Customer PO / order', 'Signed quotation', 'Down payment receipt', 'Transfer / EDC proof', 'Customer ID (KTP / NPWP)', 'Other'];
+const attList = doc => FILES.filter(f => f.doc === doc);
+const LIBS = {};
+const lib = src => LIBS[src] || (LIBS[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => { delete LIBS[src]; s.remove(); rej(new Error('Could not load the library: an internet connection is needed')); }; document.head.appendChild(s); }));
+const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const XLS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const dataBlob = u => { const [h, b] = u.split(','); const bin = atob(b); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], {type: h.slice(5, h.indexOf(';'))}); };
+
+function readUpload(f) {
+  return new Promise((res, rej) => {
+    if (f.type === 'application/pdf') {
+      if (f.size > 1.5e6) return rej(new Error('PDF is too large (max 1.5 MB)'));
+      const r = new FileReader(); r.onload = () => res({mime: f.type, size: f.size, data: r.result}); r.onerror = () => rej(new Error('The file could not be read')); return r.readAsDataURL(f);
+    }
+    if (!/^image\//.test(f.type)) return rej(new Error('Only photos (JPG / PNG) or PDF files are allowed'));
+    const img = new Image(), u = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      const data = c.toDataURL('image/jpeg', .78); res({mime: 'image/jpeg', size: Math.round(data.length * .75), data});
+    };
+    img.onerror = () => rej(new Error('The image could not be read')); img.src = u;
+  });
+}
+function addAttachment(doc, type, name, up) {
+  const f = {id: 'F' + Date.now() + Math.floor(Math.random() * 1000), doc, type, name, mime: up.mime, size: up.size, data: up.data, t: Date.now(), user: role().name};
+  FILES.push(f); if (!saveFiles()) { FILES.pop(); return null; }
+  log(doc, `Attachment uploaded: ${type} (${name})`); return f;
+}
+async function onFile(t) {
+  const f = t.files && t.files[0]; const ocr = t.dataset.ocr, doc = t.dataset.att, type = t.dataset.atype || ($('#attType') ? $('#attType').value : 'Other'); t.value = '';
+  if (!f) return;
+  if (!sells()) return toast('Only Sales or the Sales Supervisor can upload SOM documents', true);
+  if (ocr) return ocrStart(f);
+  try { const up = await readUpload(f); if (addAttachment(doc, type, f.name, up)) { toast(`${type} uploaded to ${doc}`); render(); } } catch (e) { toast(e.message, true); }
+}
+const attCard = doc => {
+  const fs = attList(doc), up = sells();
+  return `<div class="card"><h3 style="margin-bottom:6px;font-size:16px">Attachments</h3>${fs.map(f => `<div class="att"><span class="ic">${f.mime === 'application/pdf' ? 'PDF' : 'IMG'}</span><div style="min-width:0"><b>${esc(f.type)}</b><div class="small mut" style="overflow-wrap:anywhere">${esc(f.name)} · ${Math.max(1, Math.round(f.size / 1024))} KB</div><div class="small mut">${esc(f.user)}, ${fmtT(f.t)}</div><div class="acts" style="margin-top:6px"><button class="btn" data-act="att-view" data-id="${f.id}">View</button>${up ? `<button class="btn d" data-act="att-del" data-id="${f.id}">Delete</button>` : ''}</div></div></div>`).join('') || '<div class="mut small">No attachments yet.</div>'}
+  ${up ? `<div class="acts" style="margin-top:10px"><select class="inp" id="attType" style="flex:1 1 100%;width:100%" aria-label="Attachment type">${ATT_TYPES.map(x => `<option>${x}</option>`).join('')}</select><label class="btn p" style="flex:1">Upload file<input type="file" accept="image/*,application/pdf" data-att="${esc(doc)}" hidden></label></div><p class="small mut" style="margin:6px 0 0">Photo (compressed automatically) or PDF up to 1.5 MB: customer PO, signed quotation, down payment receipt, transfer proof, customer ID.</p>` : ''}</div>`;
+};
+
+/* OCR: read a photo of a customer order and fill the quotation */
+async function ocrStart(f) {
+  let up; try { up = await readUpload(f); } catch (e) { return toast(e.message, true); }
+  if (up.mime === 'application/pdf') return toast('OCR needs a photo (JPG / PNG), not a PDF', true);
+  modal(`<h3>Reading the order photo…</h3><img src="${up.data}" alt="Order photo" style="max-width:100%;max-height:220px;border-radius:10px;display:block;margin:8px 0"><p class="small mut" id="ocrP">Loading the OCR engine…</p>`);
+  try {
+    await lib(TESS);
+    const r = await Tesseract.recognize(up.data, 'eng', {logger: m => { const p = $('#ocrP'); if (p && m.status) p.textContent = m.status + (m.progress ? ` ${Math.round(m.progress * 100)}%` : ''); }});
+    state.ocr = {up, name: f.name}; ocrReview(r.data.text);
+  } catch (e) { modal(`<h3>OCR failed</h3><p>${esc(e.message || e)}</p><div class="acts"><button class="btn" data-close="1">Close</button></div>`); }
+}
+function parseOrder(text) {
+  const T = text.toLowerCase().replace(/\s+/g, ' ');
+  const words = c => c.name.toLowerCase().split(' ').filter(w => w.length > 3 && !['toko', 'mas', 'emas', 'mrs.', 'mr.'].includes(w));
+  const c = D.customers.find(c => c.id !== 'C001' && T.includes(c.name.toLowerCase())) || D.customers.find(c => c.id !== 'C001' && words(c).length && words(c).every(w => T.includes(w)));
+  const lines = [];
+  text.split(/\n/).forEach(row => {
+    const r = row.toLowerCase().replace(/\s+/g, ' ');
+    const s = D.serials.find(s => r.includes(s.id.toLowerCase()));
+    if (s) return lines.push({serial: s.id, item: s.item, qty: 1, disc: 0});
+    const it = D.items.find(i => r.includes(i.id.toLowerCase()) || r.includes(i.name.toLowerCase())); if (!it) return;
+    const m = r.match(/(\d+)\s*(x|pcs|pc|pieces?|unit)\b/) || r.match(/^\W*(\d+)\s+[a-z]/);
+    const dm = r.match(/(\d+(?:[.,]\d+)?)\s*%/);
+    lines.push({item: it.id, qty: Math.min(20, Math.max(1, m ? +m[1] : 1)), disc: dm ? +dm[1].replace(',', '.') : 0});
+  });
+  return {cust: c, lines};
+}
+const ocrSummary = p => `<div class="small" style="margin:10px 0;line-height:1.6"><b>Customer:</b> ${p.cust ? esc(p.cust.name) : '<span class="mut">not found; the current customer is kept</span>'}<br><b>Products found:</b> ${p.lines.length ? p.lines.map(l => esc(l.serial ? 'serial ' + l.serial : `${l.qty} × ${item(l.item).name}${l.disc ? ' (disc ' + l.disc + '%)' : ''}`)).join(', ') : '<span class="mut">none</span>'}</div>`;
+function ocrReview(text) {
+  modal(`<h3>Order scan result</h3><p class="small mut">Check and correct the text read from the photo, then apply it. Product names, product codes, serial numbers and customer names are recognised.</p><textarea id="ocrT" rows="8" class="inp" style="width:100%;font-family:ui-monospace,monospace;font-size:13px">${esc(text)}</textarea><div id="ocrR">${ocrSummary(parseOrder(text))}</div><div class="acts"><button class="btn" data-act="ocr-reparse">Re-read text</button><button class="btn g" data-act="ocr-apply">Apply to quotation</button><button class="btn" data-close="1">Cancel</button></div>`);
+}
+function addLine(so, it, disc = 0) {
+  const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
+  so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc, mto: true});
+  return !s;
+}
+
+/* print-ready documents (quotation / SO and POS receipt) */
+const PRINT_CSS = `*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12px;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:12px}.logo{width:42px;height:42px;border-radius:9px;background:linear-gradient(135deg,#f0cf86,#c9a24a);color:#13295a;font:800 24px Arial;display:flex;align-items:center;justify-content:center}
+.co{font-size:16px;color:#13295a;font-weight:800}.ttl{margin-left:auto;text-align:right;font:800 22px Arial;color:#13295a}.sm{font-size:10px;color:#555;font-weight:400}
+table{width:100%;border-collapse:collapse}.meta td{padding:3px 6px;vertical-align:top}.meta td:nth-child(odd){color:#555;width:17%}
+.ln{margin:14px 0}.ln th{background:#13295a;color:#fff;text-align:left;padding:6px 5px;font-size:10.5px}.ln td{border-bottom:1px solid #ddd;padding:6px 5px}.ln tfoot td{border-top:2px solid #13295a;border-bottom:0;font-size:13px}
+.r{text-align:right}.c{text-align:center}.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px;text-align:center}.sig b{display:block;border-top:1px solid #999;margin-top:48px;padding-top:4px}
+hr{border:0;border-top:1px dashed #999;margin:8px 0}@page{size:A4;margin:14mm}`;
+function printHTML(title, body, narrow) {
+  const f = document.createElement('iframe'); f.title = title; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+  const w = f.contentWindow; w.document.open();
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}${narrow ? '@page{size:80mm 200mm;margin:4mm}body{font-size:11px}' : ''}</style></head><body>${body}</body></html>`); w.document.close();
+  w.onafterprint = () => setTimeout(() => f.remove(), 500); setTimeout(() => f.remove(), 120000);
+  setTimeout(() => { w.focus(); w.print(); }, 250);
+}
+function soDocHTML(so) {
+  const c = cust(so.cust), isQuo = ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state), pl = D.pricelists.find(p => p.id === so.pl) || {};
+  return `<div class="hd"><div class="logo">M</div><div><div class="co">PT MEGAH ABADI</div><div class="sm">Gold &amp; Silver Jewelry · ${esc(br(so.branch).name)}</div></div><div class="ttl">${isQuo ? 'QUOTATION' : 'SALES ORDER'}<div class="sm">${esc(so.id)}</div></div></div>
+  <table class="meta"><tr><td>Customer</td><td><b>${esc(c.name)}</b> (${esc(c.tipe)})<br>${esc(c.phone)}</td><td>Date</td><td>${fmtD(so.date)}</td></tr><tr><td>Sales location</td><td>${esc(br(so.branch).name)}</td><td>Payment terms</td><td>${c.termin ? c.termin + ' days' : 'Cash'}</td></tr><tr><td>Pricelist</td><td>${esc(pl.name)}</td><td>Status</td><td>${esc(so.state)}</td></tr></table>
+  <table class="ln"><thead><tr><th>No</th><th>Product</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Subtotal</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td>${l.mto ? 'MTO (new production)' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? ' (est.)' : ''}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub)}</td></tr>`; }).join('')}</tbody>
+  <tfoot><tr><td colspan="8" class="r"><b>Total</b></td><td class="r"><b>${rp(soTotal(so))}</b></td></tr></tfoot></table>
+  ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}<p class="sm">Price = weight × price per gram for the karat and pricelist + making fee, less discount. Gold prices follow the rate on the confirmation date. Weights for MTO lines are estimates; the final price follows the actual weight.</p>
+  <div class="sig"><div>Prepared by<b>${esc(so.user)}</b></div><div>Approved by<b>${esc(so.approvedBy || ' ')}</b>Sales Supervisor</div><div>Customer<b>${esc(c.name)}</b>Signature &amp; stamp</div></div>`;
+}
+function receiptHTML(p) {
+  return `<div class="c"><b style="font-size:13px">PT MEGAH ABADI</b><br>${esc(br(p.branch).name)}<br><br><b>RECEIPT</b><br>${esc(p.id)}<br>${fmtT(p.t)}</div><hr>Customer: ${esc(cust(p.cust).name)}<br>Session: ${esc(p.session || '-')}<hr>
+  <table>${p.lines.map(l => `<tr><td style="padding:3px 0">${esc(item(l.item).name)}<br><span class="sm">${esc(l.serial)} · ${esc(item(l.item).kadar)} · ${gr(l.berat)}</span></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</table><hr>
+  <table><tr><td><b>TOTAL</b></td><td class="r"><b>${rp(p.total)}</b></td></tr><tr><td>Payment</td><td class="r">${esc(p.method)}</td></tr></table><hr><div class="c sm">Keep this receipt as proof of purchase.<br>Each item is identified by its FG serial number.<br>Thank you.</div>`;
+}
+
+/* Excel export (ExcelJS), CSV fallback when offline */
+async function exportXlsx(fname, sheets) {
+  toast('Preparing the Excel file…');
+  try {
+    await lib(XLS);
+    const wb = new ExcelJS.Workbook(); wb.creator = 'PT Megah Abadi ERP'; wb.created = new Date();
+    sheets.forEach(s => {
+      const ws = wb.addWorksheet(s.name);
+      ws.addRow([`PT Megah Abadi – ${s.title || s.name}`]).font = {bold: true, size: 14, color: {argb: 'FF13295A'}};
+      ws.addRow([`Exported ${fmtT(Date.now())} by ${role().name}`]).font = {italic: true, color: {argb: 'FF666666'}};
+      ws.addRow([]);
+      const h = ws.addRow(s.cols.map(c => c[0])); h.eachCell(c => { c.font = {bold: true, color: {argb: 'FFFFFFFF'}}; c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF13295A'}}; });
+      s.rows.forEach(r => ws.addRow(r));
+      s.cols.forEach((c, i) => { const col = ws.getColumn(i + 1); col.width = c[1] || 16; if (c[2]) col.eachCell((cell, n) => { if (n > 4) cell.numFmt = c[2] === 'rp' ? '"Rp" #,##0' : c[2]; }); });
+      if (s.total) { const t = ws.addRow(s.cols.map((c, i) => i === 0 ? 'Total' : c[2] === 'rp' ? s.rows.reduce((a, r) => a + (+r[i] || 0), 0) : '')); t.font = {bold: true}; t.eachCell((cell, n) => { if (s.cols[n - 1][2] === 'rp') cell.numFmt = '"Rp" #,##0'; }); }
+      ws.views = [{state: 'frozen', ySplit: 4}];
+    });
+    const buf = await wb.xlsx.writeBuffer();
+    dl(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `${fname}.xlsx`); toast('Excel file downloaded');
+  } catch (e) {
+    const s = sheets[0], q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    dl(new Blob(['﻿' + [s.cols.map(c => c[0]), ...s.rows].map(r => r.map(q).join(',')).join('\r\n')], {type: 'text/csv'}), `${fname}.csv`);
+    toast('Excel library unavailable (offline): downloaded as CSV instead');
+  }
+}
+function exportWhat(w) {
+  const stamp = ds(today()), RP = 'rp';
+  if (w === 'quotations' || w === 'orders') {
+    const quo = w === 'quotations', rows = D.sos.filter(s => (quo ? ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'] : ['Sales Order', 'Done', 'Cancelled']).includes(s.state));
+    return exportXlsx(`${quo ? 'Quotations' : 'Sales-Orders'}-${stamp}`, [{name: quo ? 'Quotations' : 'Sales Orders', title: quo ? 'Quotations' : 'Sales Orders', total: true,
+      cols: [['Number', 18], ['Date', 13], ['Customer', 26], ['Type', 10], ['Location', 18], ['Sales', 16], ['Status', 17], ['Lines', 7], ['Total', 18, RP], ['Approved by', 17], ['Delivery', 20], ['Invoice', 10], ['Attachments', 12]],
+      rows: rows.map(s => { const f = soFlags(s); return [s.id, fmtD(s.date), cust(s.cust).name, cust(s.cust).tipe, br(s.branch).name, s.user, s.state, s.lines.length, Math.round(soTotal(s)), s.approvedBy || '', f.del, f.inv, attList(s.id).length]; })},
+      {name: 'Order lines', title: 'Order lines', cols: [['Number', 18], ['Customer', 26], ['Product', 26], ['Karat', 10], ['Serial FG', 16], ['Weight (g)', 11, '0.00'], ['Disc %', 8], ['Subtotal', 18, RP]],
+      rows: rows.flatMap(s => s.lines.map(l => [s.id, cust(s.cust).name, item(l.item).name, item(l.item).kadar, l.mto ? 'MTO' : l.serial, +l.berat || 0, +l.disc || 0, Math.round(lineCalc(l, s.pl).sub)]))}]);
+  }
+  if (w === 'posorders') return exportXlsx(`POS-Transactions-${stamp}`, [{name: 'POS Transactions', title: 'POS Transactions', total: true,
+    cols: [['Number', 20], ['Time', 18], ['Location', 18], ['Customer', 24], ['Serials', 30], ['Method', 11], ['Total', 18, RP], ['Proof attached', 14]],
+    rows: [...D.posOrders].reverse().map(p => [p.id, fmtT(p.t), br(p.branch).name, cust(p.cust).name, p.lines.map(l => l.serial).join(', '), p.method, Math.round(p.total), attList(p.id).length ? 'Yes' : ''])}]);
+  if (w === 'sessions') return exportXlsx(`Cashier-Sessions-${stamp}`, [{name: 'Cashier Sessions', title: 'Cashier Sessions', total: true,
+    cols: [['Session', 20], ['Location', 18], ['Cashier', 16], ['Opened', 18], ['Closed', 18], ['Sales', 17, RP], ['Expected cash', 17, RP], ['Counted cash', 17, RP], ['Difference', 15, RP], ['Status', 10]],
+    rows: [...D.sessions].reverse().map(s => [s.id, br(s.branch).name, s.user, fmtT(s.opened), s.closed ? fmtT(s.closed) : '', s.sales, s.start + s.cash, s.counted ?? '', s.counted != null ? s.counted - s.start - s.cash : '', s.state])}]);
+  if (w === 'customers') return exportXlsx(`Customers-${stamp}`, [{name: 'Customers', title: 'Customers', total: true,
+    cols: [['Code', 8], ['Name', 28], ['Type', 10], ['Phone', 16], ['Credit limit', 17, RP], ['Terms (days)', 12], ['Receivables', 17, RP]],
+    rows: D.customers.map(c => [c.id, c.name, c.tipe, c.phone, c.limit, c.termin, Math.round(arOpen(c.id))])}]);
+  if (w === 'salesrep') {
+    const days = [...Array(30)].map((_, k) => ds(addDays(today(), k - 29)));
+    const byCust = {}; D.invoices.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.total);
+    const byCat = {}; D.invoices.forEach(i => i.lines.forEach(l => { const k = item(l.item).cat; byCat[k] = (byCat[k] || 0) + l.sub; }));
+    return exportXlsx(`Sales-Report-${stamp}`, [
+      {name: 'Daily sales', title: 'Daily sales, last 30 days', total: true, cols: [['Date', 14], ['Sales orders', 18, RP], ['POS', 18, RP], ['Total', 18, RP]],
+        rows: days.map(d => { const so = D.invoices.filter(i => i.date === d && i.so).reduce((a, i) => a + i.total, 0), pos = D.invoices.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.total, 0); return [fmtD(d), Math.round(so), Math.round(pos), Math.round(so + pos)]; })},
+      {name: 'By customer', title: 'Sales by customer', total: true, cols: [['Customer', 28], ['Type', 10], ['Total sales', 18, RP], ['Receivables', 18, RP]],
+        rows: Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => [cust(c).name, cust(c).tipe, Math.round(v), Math.round(arOpen(c))])},
+      {name: 'By category', title: 'Sales by product category', total: true, cols: [['Category', 18], ['Sales', 18, RP]], rows: Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v)])}]);
+  }
+}
+const XBTN = w => `<button class="btn" data-act="xls" data-what="${w}">Export Excel</button>`;
+
 /* ================= state & routing ================= */
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
@@ -702,7 +881,7 @@ const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open
 
 const soList = (title, filter) => {
   const rows = flt(D.sos.filter(filter), s => s.id + cust(s.cust).name + s.state + br(s.branch).name).reverse();
-  return CP(title, SR('Search number, customer, status…') + (sells() ? `<button class="btn p" data-new="so">+ New</button>` : '')) +
+  return CP(title, SR('Search number, customer, status…') + XBTN(title === 'Quotation' ? 'quotations' : 'orders') + (sells() ? `<button class="btn p" data-new="so">+ New</button>` : '')) +
   `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total</th><th>Status</th><th>Delivery</th><th>Invoice</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">No data yet.</td></tr>'}</tbody></table></div></div>`;
 };
 V.quotations = () => soList('Quotation', s => ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(s.state));
@@ -711,7 +890,7 @@ V.approvals = () => {
   const rows = D.sos.filter(s => s.state === 'Pending Approval');
   const isSup = state.role === 'sup';
   return CP('Approval Sales Order') + (isSup ? '' : `<div class="alert w">You are signed in as <b>${esc(role().name)}</b>. Only the Sales Supervisor can approve. Sign out and sign in with the supervisor account to try it.</div>`) +
-  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Customer</th><th class="r">Total</th><th>Approval reason</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Reject</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">No SOs pending approval.</td></tr>'}</tbody></table></div></div>`;
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Customer</th><th class="r">Total</th><th>Approval reason</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}${attList(s.id).length ? `<div class="mut" style="margin-top:4px">${attList(s.id).length} attachment(s): ${attList(s.id).map(f => esc(f.type)).join(', ')}</div>` : ''}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Reject</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">No SOs pending approval.</td></tr>'}</tbody></table></div></div>`;
 };
 
 /* ----- SO form ----- */
@@ -736,6 +915,7 @@ V.so = () => {
   if (so.state === 'Pending Approval') acts += `<button class="btn g" data-act="approve" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled title="Supervisor only"'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled'}>Reject</button>`;
   if (['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state) && !so._new) acts += `<button class="btn d" data-act="so-cancel">Cancel order</button>`;
   if (so.state === 'Sales Order' && f.invs.length && f.invs.every(i => i.state === 'Paid') && f.del === 'Delivered') acts += `<button class="btn" data-act="so-done">Mark as done</button>`;
+  if (!so._new && so.lines.length) acts += `<button class="btn" data-act="so-print">Print / PDF</button>`;
   const tl = [
     ['Quotation created', !so._new], ['Quotation sent / verified', so.state !== 'Draft' && !so._new],
     ['Approved & confirmed (stock reserved)', ['Sales Order', 'Done'].includes(so.state)],
@@ -787,12 +967,13 @@ V.so = () => {
     ${edit && so.lines.length && !issues.length ? '<div class="alert ok">Price, credit limit and stock validated. The order can be confirmed directly without approval.</div>' : ''}
     <div class="scroll"><table><thead><tr><th>Product</th><th>Serial FG</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Subtotal</th><th></th></tr></thead>
     <tbody>${lineRows || `<tr><td colspan="8" class="mut">No lines yet. ${edit ? 'Add products below.' : ''}</td></tr>`}</tbody></table></div>
-    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select product">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Add product</button></div>` : ''}
+    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select product">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Add product</button>${sells() ? `<label class="btn" title="Photo of a handwritten or printed customer order">Scan order photo (OCR)<input type="file" accept="image/*" data-ocr="1" hidden></label>` : ''}</div>` : ''}
     <div class="tot"><div><span class="mut">Total before discount</span><span>${rp(so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0))}</span></div><div class="big"><span>Total</span><span>${rp(total)}</span></div></div>
     <p class="small mut">Price = weight × price per gram for the karat and pricelist + making fee, less discount.</p>
   </div>
   <div class="grid" style="align-content:start">
     <div class="card"><h3 style="margin-bottom:8px;font-size:16px">Order status</h3><ul class="tl">${tl.map(([t, d]) => `<li class="${d ? 'd' : ''}">${esc(t)}</li>`).join('')}</ul></div>
+    ${so._new ? '<div class="card small mut">Save the quotation first to upload attachments (customer PO, receipts, ID).</div>' : attCard(so.id)}
     <div class="card chat"><h3 style="margin-bottom:6px;font-size:16px">Document history</h3>${logs.map(l => `<div><b>${esc(l.user)}</b> <span class="mut">${fmtT(l.t)}</span><br>${esc(l.msg)}</div>`).join('') || '<div class="mut">No activity yet.</div>'}</div>
   </div></div>`;
 }
@@ -832,11 +1013,12 @@ V.pos = () => {
     </div>
   </div>`;
 };
-V.sessions = () => CP('Cashier Sessions') + `<div class="card"><div class="scroll"><table><thead><tr><th>Session</th><th>Location</th><th>Cashier</th><th>Opened</th><th>Closed</th><th class="r">Sales</th><th class="r">Expected cash</th><th class="r">Counted cash</th><th class="r">Difference</th><th>Status</th></tr></thead><tbody>
+V.sessions = () => CP('Cashier Sessions', XBTN('sessions')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Session</th><th>Location</th><th>Cashier</th><th>Opened</th><th>Closed</th><th class="r">Sales</th><th class="r">Expected cash</th><th class="r">Counted cash</th><th class="r">Difference</th><th>Status</th></tr></thead><tbody>
 ${[...D.sessions].reverse().map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(br(s.branch).name)}</td><td>${esc(s.user)}</td><td>${fmtT(s.opened)}</td><td>${s.closed ? fmtT(s.closed) : '–'}</td><td class="r">${rp(s.sales)}</td><td class="r">${rp(s.start + s.cash)}</td><td class="r">${s.counted != null ? rp(s.counted) : '–'}</td><td class="r">${s.counted != null ? rp(s.counted - s.start - s.cash) : '–'}</td><td>${tagState(s.state)}</td></tr>`).join('') || '<tr><td colspan="10" class="mut">No sessions yet. Open one from the Cashier menu.</td></tr>'}</tbody></table></div></div>`;
 V.posorders = () => { const rows = flt([...D.posOrders].reverse(), p => p.id + br(p.branch).name + cust(p.cust).name + p.lines.map(l => l.serial).join(' '));
-  return CP('POS Transactions', SR('Search number, location, serial…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Time</th><th>Location</th><th>Customer</th><th>Item</th><th>Method</th><th class="r">Total</th></tr></thead><tbody>
-  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No transactions yet.</td></tr>'}</tbody></table></div></div>`; };
+  const docs = p => { const fs = attList(p.id); return `<div class="acts" style="flex-wrap:nowrap"><button class="btn" data-act="pos-print" data-id="${esc(p.id)}">Receipt</button>${fs.length ? `<button class="btn" data-act="att-view" data-id="${fs[0].id}">Proof</button>` : ['Transfer', 'EDC'].includes(p.method) && sells() ? `<label class="btn" title="Upload transfer / EDC proof">+ Proof<input type="file" accept="image/*,application/pdf" data-att="${esc(p.id)}" data-atype="Transfer / EDC proof" hidden></label>` : ''}</div>`; };
+  return CP('POS Transactions', SR('Search number, location, serial…') + XBTN('posorders')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Time</th><th>Location</th><th>Customer</th><th>Item</th><th>Method</th><th class="r">Total</th><th>Documents</th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td><td>${docs(p)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No transactions yet.</td></tr>'}</tbody></table></div></div>`; };
 
 /* ----- Delivery ----- */
 V.deliveries = () => { const rows = flt([...D.dos].reverse(), d => d.id + d.so + cust(d.cust).name + d.state);
@@ -920,14 +1102,14 @@ V.salesrep = () => {
   const pos = days.map(d => D.invoices.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.total, 0));
   const max = Math.max(1, ...days.map((_, k) => so[k] + pos[k]));
   const byCust = {}; D.invoices.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.total);
-  return CP('Sales Analysis') + `<div class="card" style="margin-bottom:14px"><h3>Sales in the last 14 days</h3><p class="small mut" style="margin:4px 0 12px">Dark = sales orders, gold = store/branch/event POS</p>
+  return CP('Sales Analysis', XBTN('salesrep')) + `<div class="card" style="margin-bottom:14px"><h3>Sales in the last 14 days</h3><p class="small mut" style="margin:4px 0 12px">Dark = sales orders, gold = store/branch/event POS</p>
   ${days.map((d, k) => `<div class="bar"><span>${fmtD(d)}</span><span class="t" style="display:flex"><i style="width:${so[k] / max * 100}%;border-radius:0"></i><i class="m" style="width:${pos[k] / max * 100}%;border-radius:0"></i></span><span class="r">${rp(so[k] + pos[k])}</span></div>`).join('')}</div>
   <div class="card"><h3 style="margin-bottom:8px">Sales by customer</h3><div class="scroll"><table><thead><tr><th>Customer</th><th>Type</th><th class="r">Total sales</th><th class="r">Receivables</th></tr></thead><tbody>${Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(cust(c).name)}</td><td>${esc(cust(c).tipe)}</td><td class="r">${rp(v)}</td><td class="r">${rp(arOpen(c))}</td></tr>`).join('')}</tbody></table></div></div>`;
 };
 
 /* ----- Config ----- */
 V.customers = () => { const rows = flt(D.customers, c => c.id + c.name + c.tipe);
-  return CP('Customer', SR('Search customers…') + `<button class="btn p" data-act="cust-new">+ New</button>`) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Phone</th><th class="r">Credit limit</th><th class="r">Terms</th><th class="r">Receivables</th></tr></thead><tbody>
+  return CP('Customer', SR('Search customers…') + XBTN('customers') + `<button class="btn p" data-act="cust-new">+ New</button>`) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Phone</th><th class="r">Credit limit</th><th class="r">Terms</th><th class="r">Receivables</th></tr></thead><tbody>
   ${rows.map(c => `<tr><td>${esc(c.id)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.tipe)}</td><td>${esc(c.phone)}</td><td class="r">${c.limit ? rp(c.limit) : 'Cash'}</td><td class="r">${c.termin ? c.termin + ' days' : '–'}</td><td class="r">${rp(arOpen(c.id))}</td></tr>`).join('')}</tbody></table></div></div>`; };
 V.products = () => { const rows = flt(D.items, i => i.id + i.name + i.cat + i.kadar);
   return CP('FG Products', SR('Search products…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code / barcode</th><th>Name</th><th>Category</th><th>Family</th><th>Karat</th><th class="r">Making fee</th><th class="r">Available serials</th></tr></thead><tbody>
@@ -1042,6 +1224,33 @@ document.addEventListener('click', e => {
   if (d.close != null) return closeModal();
   const a = d.act; if (!a) return;
   const so = curSO();
+  if (a === 'xls') return exportWhat(d.what);
+  if (a === 'so-print') return printHTML(`${so.id} ${cust(so.cust).name}`, soDocHTML(so));
+  if (a === 'pos-print') { const p = D.posOrders.find(x => x.id === d.id); return p && printHTML(`Receipt ${p.id}`, receiptHTML(p), true); }
+  if (a === 'att-view') {
+    const f = FILES.find(x => x.id === d.id); if (!f) return;
+    if (f.mime === 'application/pdf') { const w = window.open(URL.createObjectURL(dataBlob(f.data))); if (!w) dl(dataBlob(f.data), f.name); return; }
+    return modal(`<h3>${esc(f.type)}</h3><p class="small mut" style="overflow-wrap:anywhere">${esc(f.doc)} · ${esc(f.name)} · uploaded by ${esc(f.user)}, ${fmtT(f.t)}</p><img src="${f.data}" alt="${esc(f.type)}" style="max-width:100%;max-height:60vh;border-radius:10px;display:block;margin:0 auto"><div class="acts" style="margin-top:12px"><button class="btn" data-act="att-dl" data-id="${f.id}">Download</button><button class="btn p" data-close="1">Close</button></div>`);
+  }
+  if (a === 'att-dl') { const f = FILES.find(x => x.id === d.id); return f && dl(dataBlob(f.data), f.name); }
+  if (a === 'att-del') {
+    if (!sells()) return toast('Only Sales or the Sales Supervisor can delete SOM documents', true);
+    const f = FILES.find(x => x.id === d.id); if (!f || !confirm(`Delete ${f.type} (${f.name})?`)) return;
+    FILES = FILES.filter(x => x !== f); saveFiles(); log(f.doc, `Attachment deleted: ${f.type} (${f.name})`); toast('Attachment deleted'); return render();
+  }
+  if (a === 'ocr-reparse') { $('#ocrR').innerHTML = ocrSummary(parseOrder($('#ocrT').value)); return; }
+  if (a === 'ocr-apply') {
+    const p = parseOrder($('#ocrT').value); if (!p.lines.length && !p.cust) return toast('Nothing recognised: correct the text first', true);
+    if (p.cust) { so.cust = p.cust.id; so.pl = plFor(p.cust.id).id; }
+    let n = 0, mto = 0;
+    p.lines.forEach(l => {
+      if (l.serial) { const s = ser(l.serial); if (s.status === 'Available' && !so.lines.some(x => x.serial === s.id)) { so.lines.push({item: s.item, serial: s.id, berat: s.berat, qty: 1, disc: 0}); n++; } else toast(`${s.id} is not available (${s.status})`, true); return; }
+      for (let k = 0; k < l.qty; k++) { if (addLine(so, l.item, l.disc)) mto++; n++; }
+    });
+    persistDraft(so); log(so.id, `Order photo scanned with OCR: ${n} line(s) added${p.cust ? ', customer ' + cust(so.cust).name : ''}`);
+    if (state.ocr) addAttachment(so.id, 'Customer PO / order', state.ocr.name, state.ocr.up); state.ocr = null;
+    closeModal(); toast(`${n} line(s) added from the photo${mto ? `, ${mto} as MTO (out of stock)` : ''}`); return render();
+  }
   if (a === 'add-line') {
     const it = $('#addItem').value; const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
     so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc: 0} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc: 0, mto: true});
@@ -1095,7 +1304,7 @@ document.addEventListener('click', e => {
     const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
     const p = posCheckout({branch: P.branch, loc: l.id, cust: P.cust, lines: P.cart, method: P.method === 'EDC / Card' ? 'EDC' : P.method, sessionId: s.id});
     P.cart = []; render();
-    return modal(`<h3>Payment successful</h3><p><b>${esc(p.id)}</b> · ${esc(br(p.branch).name)}<br>${fmtT(p.t)} · ${esc(p.method)}</p><table><tbody>${p.lines.map(l => `<tr><td>${esc(item(l.item).name)}<div class="avail">${esc(l.serial)} · ${gr(l.berat)}</div></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>${rp(p.total)}</b></td></tr></tbody></table><p class="small mut">Display stock, sales data and AR have been updated in real time.</p><button class="btn p" data-close="1">New transaction</button>`);
+    return modal(`<h3>Payment successful</h3><p><b>${esc(p.id)}</b> · ${esc(br(p.branch).name)}<br>${fmtT(p.t)} · ${esc(p.method)}</p><table><tbody>${p.lines.map(l => `<tr><td>${esc(item(l.item).name)}<div class="avail">${esc(l.serial)} · ${gr(l.berat)}</div></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>${rp(p.total)}</b></td></tr></tbody></table><p class="small mut">Display stock, sales data and AR have been updated in real time.</p><div class="acts"><button class="btn" data-act="pos-print" data-id="${esc(p.id)}">Print receipt</button>${['Transfer', 'EDC'].includes(p.method) ? `<label class="btn">Upload transfer / EDC proof<input type="file" accept="image/*,application/pdf" data-att="${esc(p.id)}" data-atype="Transfer / EDC proof" hidden></label>` : ''}<button class="btn p" data-close="1">New transaction</button></div>`);
   }
   if (a === 'pos-close') {
     const P = state.pos; const s = D.sessions.find(x => x.state === 'Open' && x.branch === P.branch);
@@ -1144,6 +1353,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const t = e.target, so = state.view === 'so' ? curSO() : null;
+  if (t.type === 'file') return onFile(t);
   if (t.id === 'role') { state.role = t.value; toast('Role: ' + role().name); return render(); }
   if (t.id === 'pcu') { state.pos.cust = t.value; return render(); }
   if (t.dataset.plk) { const [p, k] = t.dataset.plk.split('|'); D.pricelists.find(x => x.id === p).g[k] = +t.value || 0; toast('Price updated'); return save(); }
@@ -1167,7 +1377,7 @@ document.addEventListener('submit', e => {
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); seedPurchasing(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
+$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); seedPurchasing(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
