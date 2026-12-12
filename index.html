@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Megah ERP – Sales Order Management</title>
-<meta name="claude:search" content="Prototipe aplikasi ERP modul Sales Order Management untuk perusahaan perhiasan emas dan perak, dengan data contoh. Pengguna membuat quotation dan sales order, mengecek stok realtime, menyetujui pesanan, mereservasi stok, meneruskan pesanan MTO ke produksi, memproses delivery order dengan scan serial, membuat invoice dan mencatat pembayaran, serta berjualan lewat kasir POS. Tampilannya mirip aplikasi ERP bisnis seperti SAP atau Odoo, dengan menu atas, daftar dokumen, form dengan statusbar, dashboard penjualan, dan laporan stok.">
+<title>PT Megah Abadi – Sales Order Management</title>
+<meta name="claude:search" content="ERP prototype for the Sales Order Management module of a gold and silver jewelry company, with sample data. Users create quotations and sales orders, check real-time stock, approve orders, reserve stock, forward MTO orders to production, process delivery orders with serial scanning, issue invoices and record payments, and sell through a POS cashier. It looks like a business ERP application, with side navigation, document lists, forms with a status bar, a sales dashboard and stock reports.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -22,35 +22,60 @@ button{cursor:pointer}
 </head>
 <body class="out">
 <style>
-#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-#login .l{background:var(--top);color:#fff;padding:48px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
-#login .l h1{font-size:44px;line-height:1.05;max-width:12ch}
-#login .l p{color:#cfd3d1;max-width:46ch}
-#login .l ul{padding-left:18px;color:#e6e8e7;margin:0}
-#login .lr{display:grid;place-items:center;padding:32px 20px;background:var(--bg)}
-#login form{width:min(380px,100%);display:grid;gap:12px}
-#login label{font-weight:600;font-size:14px}
-#login input{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;font-size:16px;width:100%}
-#login .btn{min-height:48px;font-size:16px}
-.lerr{color:var(--bad);font-size:14px;min-height:1.2em}
+#login{min-height:100vh;display:flex;flex-direction:column;background:light-dark(#fff,#0b1222)}
+#login .lb{position:relative;overflow:hidden;color:#fff;padding:30px 0 34px;border-bottom:3px solid #d4ad55;background:linear-gradient(60deg,rgb(255 255 255/.05) 0 16%,transparent 16%),linear-gradient(100deg,#091633 0%,#13295a 55%,#0c1d42 100%)}
+#login .lb::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgb(240 207 134/.9),rgb(196 152 60/.55) 60%,rgb(156 116 36/.25));clip-path:polygon(50% 0,72% 0,60% 100%,30% 100%)}
+#login .lb::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,rgb(226 232 240/.28),rgb(148 163 184/.04));clip-path:polygon(80% 0,100% 0,100% 100%,93% 100%,70% 45%)}
+#login .lb-in{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:0 32px}
+#login .lb h1{font-size:32px;font-weight:700;letter-spacing:-.01em}
+#login .lb p{margin:8px 0 0;color:#d5dbe6;font-size:16px;max-width:60ch}
+#login .lw{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:56px 24px 40px}
+#login .llogo{display:flex;align-items:center;gap:18px}
+#login .lmark{width:84px;height:84px;border-radius:22px;display:grid;place-items:center;font:800 44px 'Plus Jakarta Sans',sans-serif;color:#13295a;background:linear-gradient(135deg,#f6dc96 0%,#d4ad55 48%,#9c7424 100%);box-shadow:inset 0 1px 0 rgb(255 255 255/.55),0 14px 30px -12px rgb(156 116 36/.7)}
+#login .lword{display:flex;flex-direction:column;line-height:1}
+#login .lword small{font:700 14px 'Plus Jakarta Sans',sans-serif;letter-spacing:.3em;color:light-dark(#8a94a6,#aab4c4);margin-bottom:4px}
+#login .lword b{font:800 38px 'Plus Jakarta Sans',sans-serif;letter-spacing:.01em;color:light-dark(#13295a,#eef1f6)}
+#login .lword span{margin-top:8px;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:light-dark(#8a94a6,#aab4c4)}
+#login form{width:min(480px,100%);display:grid;gap:4px}
+#login .lf{position:relative;border-bottom:1.5px solid light-dark(#e3e7ee,#26314a);transition:border-color .15s}
+#login .lf:focus-within{border-bottom-color:#d4ad55}
+#login .lf input{width:100%;border:0;background:transparent;padding:28px 4px 10px;font-size:16px;outline:none;color:var(--ink)}
+#login .lf label{position:absolute;left:4px;top:20px;font-size:16px;color:var(--mut);pointer-events:none;transition:top .15s,font-size .15s,color .15s}
+#login .lf input:focus+label,#login .lf input:not(:placeholder-shown)+label{top:6px;font-size:12px;font-weight:600;color:light-dark(#9c7424,#f0cf86)}
+#login .lopt{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;font-size:14px}
+#login .chk{display:flex;align-items:center;gap:10px;color:var(--mut);cursor:pointer}
+#login .chk input{width:18px;height:18px;margin:0;accent-color:#13295a}
+#forgot{color:light-dark(#9c7424,#f0cf86);font-weight:600;text-decoration:none}
+#forgot:hover{text-decoration:underline}
+.lerr{color:var(--bad);font-size:14px;min-height:1.2em;margin-top:8px;text-align:center}
+#login .lbtn{justify-self:center;min-width:210px;min-height:52px;margin-top:6px;border-radius:99px;border:1px solid rgb(212 173 85/.55);background:linear-gradient(135deg,#1a3570,#0a1734);color:#f6dc96;font-weight:700;font-size:15px;letter-spacing:.14em;box-shadow:0 12px 26px -12px rgb(10 23 52/.7)}
+#login .lbtn:hover{filter:brightness(1.18)}
+#login .lbtn:active{transform:translateY(1px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #login .lbtn{background:linear-gradient(180deg,#f0cf86,#d4ad55);color:#0a1734;border-color:#d4ad55}}
+#login .lnote{text-align:center;font-size:12px;color:var(--mut);margin:22px 0 0}
+@media(max-width:600px){#login .lb{padding:22px 0 26px}#login .lb-in{padding:0 20px}#login .lb h1{font-size:23px}#login .lb p{font-size:14px}#login .lw{padding:40px 22px 32px;gap:30px}#login .lmark{width:60px;height:60px;font-size:32px;border-radius:16px}#login .lword b{font-size:26px}#login .lword span{font-size:11px;letter-spacing:.24em}}
 body.out header,body.out .sub,body.out main,body.out footer{display:none}
 body:not(.out) #login{display:none}
-@media(max-width:760px){#login{grid-template-columns:1fr}#login .l{padding:28px 20px}#login .l h1{font-size:32px}}
 </style>
 <section id="login">
-  <div class="l">
-    <div class="brand" style="font-size:20px"><i></i>PT Megah Abadi</div>
-    <div><h1>Sales Order Management PT Megah Abadi</h1><p style="margin-top:14px">One system for customer and reseller orders, sales at the Main Store, branches, and events, deliveries, all the way to real-time invoicing and AR.</p></div>
-    <ul><li>Quotations, approvals, and stock reservations</li><li>POS cashier with barcode scanning</li><li>Trace finished goods back to work order (SPK) history</li><li>Production vs. marketing stock reports</li></ul>
+  <div class="lb">
+    <div class="lb-in">
+      <h1>Sales Order Management</h1>
+      <p>Manage quotations, sales orders, deliveries and invoices for PT Megah Abadi in one place.</p>
+    </div>
   </div>
-  <div class="lr">
+  <div class="lw">
+    <div class="llogo" aria-label="PT Megah Abadi">
+      <span class="lmark" aria-hidden="true">M</span>
+      <div class="lword"><small>PT</small><b>MEGAH ABADI</b><span>Gold &amp; Silver Jewelry</span></div>
+    </div>
     <form id="loginF" autocomplete="off">
-      <h2 style="font-size:28px">Sign in</h2>
-      <label for="lu">Username</label><input id="lu" autocapitalize="none">
-      <label for="lp">Password</label><input id="lp" type="password">
+      <div class="lf"><input id="lu" autocapitalize="none" placeholder=" "><label for="lu">Username</label></div>
+      <div class="lf"><input id="lp" type="password" placeholder=" "><label for="lp">Password</label></div>
+      <div class="lopt"><label class="chk"><input type="checkbox" id="remember"> Remember me</label><a href="#" id="forgot">Forgot password?</a></div>
       <div class="lerr" id="lerr" role="alert"></div>
-      <button class="btn p">Sign in</button>
-      <p class="mut small" style="margin:0">ERP course project prototype · all accounts and data are samples.</p>
+      <button class="lbtn">LOG IN</button>
+      <p class="lnote">ERP course project prototype · all accounts and data are samples.</p>
     </form>
   </div>
 </section>
@@ -73,7 +98,7 @@ nav button:hover{color:#fff}
 <header>
   <div class="brand"><i></i>PT Megah Abadi</div>
   <nav id="nav"></nav>
-  <div class="who"><span id="uname"></span><button id="logout" class="logout">Keluar</button></div>
+  <div class="who"><span id="uname"></span><button id="logout" class="logout">Sign out</button></div>
 </header>
 <div class="sub" id="sub"></div>
 
@@ -114,7 +139,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .bar .t i.m{background:var(--mint2)}
 @media(max-width:600px){.bar{grid-template-columns:90px 1fr 84px}table{font-size:13px}}
 </style>
-<main id="app"><p class="mut">Memuat aplikasi…</p></main>
+<main id="app"><p class="mut">Loading application…</p></main>
 
 <style>
 .status{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
@@ -181,10 +206,10 @@ footer button{background:none;border:1px solid var(--line);border-radius:8px;pad
 /* ================= modern theme (overrides) ================= */
 :root{
   --bg:light-dark(#f5f6f8,#0b0d10);--card:light-dark(#fff,#14171c);--ink:light-dark(#0f172a,#e8eaef);--mut:light-dark(#64748b,#98a2b3);
-  --line:light-dark(#e6e8ee,#252a33);--soft:light-dark(#f1f3f7,#1b1f26);--top:light-dark(#0f172a,#232833);
+  --line:light-dark(#e6e8ee,#252a33);--soft:light-dark(#f1f3f7,#1b1f26);--top:light-dark(#13295a,#1d3263);
   --gold:#d4ad55;--gold2:light-dark(#8a6514,#f0cf86);--goldsoft:light-dark(#faf3e3,#2a2414);
   --mint:#bbf7d0;--mint2:light-dark(#15803d,#4ade80);
-  --side:#0e1116;--sidew:252px;
+  --side:linear-gradient(180deg,#0c1c3f 0%,#0a1734 100%);--sidew:252px;
   --sh1:0 1px 2px rgb(15 23 42/.04),0 1px 3px rgb(15 23 42/.06);
   --sh2:0 10px 30px -12px rgb(15 23 42/.18),0 2px 6px rgb(15 23 42/.06);
   --ring:0 0 0 4px color-mix(in srgb,var(--gold) 28%,transparent);
@@ -199,25 +224,10 @@ button{transition:background .15s,color .15s,border-color .15s,box-shadow .15s,t
 .brand i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#f6dc96 0%,#d4ad55 45%,#9c7424 100%);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 4px 12px -4px rgb(212 173 85/.6);position:relative}
 .brand i::after{content:"M";position:absolute;inset:0;display:grid;place-items:center;font:800 15px 'Plus Jakarta Sans',sans-serif;color:#2b1f05;font-style:normal}
 
-/* ---- login ---- */
-#login .l{background:radial-gradient(900px 500px at 0% 0%,rgb(212 173 85/.28),transparent 60%),radial-gradient(700px 500px at 100% 100%,rgb(99 102 241/.16),transparent 60%),#0b0e13;padding:56px 56px}
-#login .l h1{font-size:50px;font-weight:800;max-width:13ch;background:linear-gradient(180deg,#fff 30%,#e9d6a6);-webkit-background-clip:text;background-clip:text;color:transparent}
-#login .l p{color:#b8bfcc;font-size:16px}
-#login .l ul{list-style:none;padding:0;display:grid;gap:10px;color:#dfe3ea}
-#login .l li{display:flex;gap:10px;align-items:center}
-#login .l li::before{content:"";flex:none;width:20px;height:20px;border-radius:6px;background:rgb(212 173 85/.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0cf86' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat;border:1px solid rgb(212 173 85/.35)}
-#login .lr{background:var(--bg)}
-#login form{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px;box-shadow:var(--sh2);width:min(420px,100%);gap:10px}
-#login form h2{font-weight:800;margin-bottom:8px}
-#login label{font-size:13px;color:var(--mut);font-weight:600;margin-top:4px}
-#login input{border-radius:12px;padding:12px 14px;background:var(--soft);border-color:transparent}
-#login input:focus{outline:none;background:var(--card);border-color:var(--gold);box-shadow:var(--ring)}
-#login .btn{border-radius:12px;margin-top:4px}
-@media(max-width:760px){#login .l{padding:32px 22px}#login .l h1{font-size:34px}#login form{padding:24px}}
 
 /* ---- sidebar (desktop) ---- */
 header{background:var(--side);border-right:1px solid rgb(255 255 255/.06)}
-nav button{display:flex;align-items:center;gap:10px;border:0;border-radius:10px;color:#9aa3b2;font-weight:500}
+nav button{display:flex;align-items:center;gap:10px;border:0;border-radius:10px;color:#b9c2d0;font-weight:500}
 nav button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 nav button:hover{background:rgb(255 255 255/.05);color:#fff}
 nav button.on{background:linear-gradient(90deg,rgb(212 173 85/.2),rgb(212 173 85/.06));color:#f6dc96;box-shadow:inset 2px 0 0 var(--gold)}
@@ -232,7 +242,7 @@ nav button.on{background:linear-gradient(90deg,rgb(212 173 85/.2),rgb(212 173 85
   nav button{padding:10px 12px;font-size:14px;text-align:left}
   .who{flex-direction:column;align-items:stretch;gap:10px;padding:14px 8px 0;border-top:1px solid rgb(255 255 255/.08);color:#cbd2dc}
   .who span{font-weight:600;font-size:13px;line-height:1.35}
-  .who span::before{content:"Masuk sebagai";display:block;font-size:11px;font-weight:500;color:#6b7383;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+  .who span::before{content:"Signed in as";display:block;font-size:11px;font-weight:500;color:#6b7383;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
 }
 @media(max-width:999px){
   header{position:sticky;top:0;padding:8px 14px;gap:10px;border-right:0}
@@ -245,7 +255,7 @@ nav button.on{background:linear-gradient(90deg,rgb(212 173 85/.2),rgb(212 173 85
 .sub{position:sticky;top:0;z-index:15;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);padding:12px 28px;gap:6px}
 .sub button{padding:7px 14px;border-radius:99px;font-weight:500;color:var(--mut);font-size:13.5px}
 .sub button:hover{color:var(--ink);background:var(--soft)}
-.sub button.on{background:var(--ink);color:var(--bg);font-weight:600;box-shadow:var(--sh1)}
+.sub button.on{background:var(--top);color:#fff;font-weight:600;box-shadow:var(--sh1)}
 @media(max-width:999px){.sub{top:auto;position:static;padding:10px 14px;overflow-x:auto;flex-wrap:nowrap}.sub button{flex:none}}
 
 /* ---- layout & surfaces ---- */
@@ -258,11 +268,11 @@ main{max-width:1380px;padding:26px 28px}
 .grid{gap:16px}
 .kpi{position:relative;overflow:hidden}
 .kpi .n{font-size:28px;font-weight:800;margin-top:6px}
-.kpi.hi{background:radial-gradient(400px 200px at 100% 0%,rgb(212 173 85/.35),transparent 70%),linear-gradient(135deg,#111827,#1f1a10);color:#fff;border-color:transparent;box-shadow:var(--sh2)}
+.kpi.hi{background:radial-gradient(400px 200px at 100% 0%,rgb(212 173 85/.35),transparent 70%),linear-gradient(135deg,#0f2147,#1c3466);color:#fff;border-color:transparent;box-shadow:var(--sh2)}
 .kpi.hi .mut{color:#c9c2ad}.kpi.hi .n{color:#f6dc96}
 .kpi[data-go]{cursor:pointer}.kpi[data-go]:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
 .bar .t{height:10px;border-radius:99px}
-.bar .t i{border-radius:99px;background:linear-gradient(90deg,#334155,#0f172a)}
+.bar .t i{border-radius:99px;background:linear-gradient(90deg,#3d5a96,#13295a)}
 :root[data-theme=dark] .bar .t i{background:linear-gradient(90deg,#94a3b8,#e2e8f0)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bar .t i{background:linear-gradient(90deg,#94a3b8,#e2e8f0)}}
 .bar .t i.m{background:linear-gradient(90deg,#f0cf86,#c9982f)!important}
@@ -336,20 +346,20 @@ footer button:hover{color:var(--ink);border-color:var(--ink)}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div id="toast" role="status"></div>
-<footer><span>Prototipe tugas besar ERP · semua data adalah data contoh (dummy) dan tersimpan hanya di browser ini.</span><button id="reset">Reset data contoh</button></footer>
+<footer><span>ERP course project prototype · all data is sample (dummy) data and is stored only in this browser.</span><button id="reset">Reset sample data</button></footer>
 
 <script>
 {
 /* ================= utilities ================= */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rp = n => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
-const gr = n => (+n || 0).toLocaleString('id-ID', {maximumFractionDigits: 2}) + ' g';
+const rp = n => 'Rp ' + Math.round(n || 0).toLocaleString('en-US');
+const gr = n => (+n || 0).toLocaleString('en-US', {maximumFractionDigits: 2}) + ' g';
 const pad = (n, l = 4) => String(n).padStart(l, '0');
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 const ds = d => { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`; };
-const fmtD = d => new Date(d).toLocaleDateString('id-ID', {day: '2-digit', month: 'short', year: 'numeric'});
-const fmtT = d => new Date(d).toLocaleString('id-ID', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
+const fmtD = d => new Date(d).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
+const fmtT = d => new Date(d).toLocaleString('en-GB', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 3200); };
 
@@ -361,55 +371,55 @@ const ROLES = [
   {id: 'gudang', name: 'Inventory', branch: 'HO', u: 'inventory', pw: 'inventory123'},
   {id: 'fin', name: 'Finance', branch: 'HO', u: 'finance', pw: 'finance123'},
 ];
-const KEY = 'megah-erp-som-v1';
+const KEY = 'megah-erp-som-v2';
 
 function seed() {
   const D = {seq: {}, logs: []};
   D.branches = [
-    {id: 'HO', name: 'Head Office'}, {id: 'TP', name: 'Toko Pusat'},
-    {id: 'CB', name: 'Cabang Bandung'}, {id: 'CS', name: 'Cabang Surabaya'}, {id: 'EV', name: 'Event Pameran'}];
+    {id: 'HO', name: 'Head Office'}, {id: 'TP', name: 'Main Store'},
+    {id: 'CB', name: 'Bandung Branch'}, {id: 'CS', name: 'Surabaya Branch'}, {id: 'EV', name: 'Exhibition Event'}];
   D.locations = [
-    {id: 'PRD', name: 'Pabrik / QC Barang Jadi', type: 'Produksi', branch: 'HO'},
-    {id: 'WFG', name: 'Gudang Barang Jadi', type: 'Gudang', branch: 'HO'},
-    {id: 'L-TP', name: 'Etalase Toko Pusat', type: 'Marketing', branch: 'TP'},
-    {id: 'L-CB', name: 'Etalase Cabang Bandung', type: 'Marketing', branch: 'CB'},
-    {id: 'L-CS', name: 'Etalase Cabang Surabaya', type: 'Marketing', branch: 'CS'},
-    {id: 'L-EV', name: 'Stok Event Pameran', type: 'Marketing', branch: 'EV'}];
-  D.kadar = ['24K', '22K', '18K', '17K', 'Perak 925'];
+    {id: 'PRD', name: 'Factory / FG QC', type: 'Production', branch: 'HO'},
+    {id: 'WFG', name: 'Finished Goods Warehouse', type: 'Warehouse', branch: 'HO'},
+    {id: 'L-TP', name: 'Main Store Display', type: 'Marketing', branch: 'TP'},
+    {id: 'L-CB', name: 'Bandung Branch Display', type: 'Marketing', branch: 'CB'},
+    {id: 'L-CS', name: 'Surabaya Branch Display', type: 'Marketing', branch: 'CS'},
+    {id: 'L-EV', name: 'Exhibition Event Stock', type: 'Marketing', branch: 'EV'}];
+  D.kadar = ['24K', '22K', '18K', '17K', 'Silver 925'];
   D.pricelists = [
-    {id: 'RET', name: 'Harga Retail', tipe: 'Retail', g: {'24K': 1450000, '22K': 1330000, '18K': 1090000, '17K': 1030000, 'Perak 925': 21000}},
-    {id: 'RES', name: 'Harga Reseller', tipe: 'Reseller', g: {'24K': 1395000, '22K': 1280000, '18K': 1045000, '17K': 985000, 'Perak 925': 18500}}];
+    {id: 'RET', name: 'Retail Price', tipe: 'Retail', g: {'24K': 1450000, '22K': 1330000, '18K': 1090000, '17K': 1030000, 'Silver 925': 21000}},
+    {id: 'RES', name: 'Reseller Price', tipe: 'Reseller', g: {'24K': 1395000, '22K': 1280000, '18K': 1045000, '17K': 985000, 'Silver 925': 18500}}];
   D.rules = {maxNoApproval: 50000000, maxDisc: 5, creditBlock: true};
   D.customers = [
-    {id: 'C001', name: 'Umum (Walk-in)', tipe: 'Retail', phone: '-', limit: 0, termin: 0, branch: 'TP'},
+    {id: 'C001', name: 'Walk-in Customer', tipe: 'Retail', phone: '-', limit: 0, termin: 0, branch: 'TP'},
     {id: 'C002', name: 'Toko Mas Sinar Jaya', tipe: 'Reseller', phone: '0812-2233-4410', limit: 250000000, termin: 30, branch: 'HO'},
     {id: 'C003', name: 'CV Permata Indah', tipe: 'Reseller', phone: '0813-5566-1020', limit: 150000000, termin: 30, branch: 'HO'},
     {id: 'C004', name: 'Toko Emas Cahaya Baru', tipe: 'Reseller', phone: '0817-4400-9921', limit: 80000000, termin: 14, branch: 'CB'},
-    {id: 'C005', name: 'Ibu Lestari Wulandari', tipe: 'Retail', phone: '0821-7788-3301', limit: 20000000, termin: 7, branch: 'TP'},
-    {id: 'C006', name: 'Bapak Hendra Gunawan', tipe: 'Retail', phone: '0856-1122-8890', limit: 0, termin: 0, branch: 'CS'}];
+    {id: 'C005', name: 'Mrs. Lestari Wulandari', tipe: 'Retail', phone: '0821-7788-3301', limit: 20000000, termin: 7, branch: 'TP'},
+    {id: 'C006', name: 'Mr. Hendra Gunawan', tipe: 'Retail', phone: '0856-1122-8890', limit: 0, termin: 0, branch: 'CS'}];
   D.items = [
-    {id: 'FG-CC18-01', name: 'Cincin Solitaire', cat: 'Cincin', fam: 'Solitaire', kadar: '18K', ongkos: 450000, bw: 3.2},
-    {id: 'FG-CC22-02', name: 'Cincin Polos Klasik', cat: 'Cincin', fam: 'Polos', kadar: '22K', ongkos: 250000, bw: 4.1},
-    {id: 'FG-KL17-01', name: 'Kalung Rantai Italy', cat: 'Kalung', fam: 'Rantai', kadar: '17K', ongkos: 600000, bw: 8.5},
-    {id: 'FG-KL24-02', name: 'Kalung Liontin Hati', cat: 'Kalung', fam: 'Liontin', kadar: '24K', ongkos: 750000, bw: 6.0},
-    {id: 'FG-GL18-01', name: 'Gelang Bangle Ukir', cat: 'Gelang', fam: 'Bangle', kadar: '18K', ongkos: 900000, bw: 12.4},
-    {id: 'FG-GL17-02', name: 'Gelang Rantai Nori', cat: 'Gelang', fam: 'Rantai', kadar: '17K', ongkos: 500000, bw: 7.3},
-    {id: 'FG-AT18-01', name: 'Anting Tusuk Batu', cat: 'Anting', fam: 'Batu', kadar: '18K', ongkos: 380000, bw: 2.1},
-    {id: 'FG-LT22-01', name: 'Liontin Inisial', cat: 'Liontin', fam: 'Inisial', kadar: '22K', ongkos: 300000, bw: 2.6},
-    {id: 'FG-CP92-01', name: 'Cincin Perak Batu', cat: 'Cincin', fam: 'Batu', kadar: 'Perak 925', ongkos: 85000, bw: 5.0},
-    {id: 'FG-GP92-02', name: 'Gelang Perak Rantai', cat: 'Gelang', fam: 'Rantai', kadar: 'Perak 925', ongkos: 95000, bw: 11.0}];
+    {id: 'FG-CC18-01', name: 'Solitaire Ring', cat: 'Ring', fam: 'Solitaire', kadar: '18K', ongkos: 450000, bw: 3.2},
+    {id: 'FG-CC22-02', name: 'Classic Plain Ring', cat: 'Ring', fam: 'Plain', kadar: '22K', ongkos: 250000, bw: 4.1},
+    {id: 'FG-KL17-01', name: 'Italian Chain Necklace', cat: 'Necklace', fam: 'Chain', kadar: '17K', ongkos: 600000, bw: 8.5},
+    {id: 'FG-KL24-02', name: 'Heart Pendant Necklace', cat: 'Necklace', fam: 'Pendant', kadar: '24K', ongkos: 750000, bw: 6.0},
+    {id: 'FG-GL18-01', name: 'Engraved Bangle', cat: 'Bracelet', fam: 'Bangle', kadar: '18K', ongkos: 900000, bw: 12.4},
+    {id: 'FG-GL17-02', name: 'Nori Chain Bracelet', cat: 'Bracelet', fam: 'Chain', kadar: '17K', ongkos: 500000, bw: 7.3},
+    {id: 'FG-AT18-01', name: 'Gemstone Stud Earrings', cat: 'Earrings', fam: 'Gemstone', kadar: '18K', ongkos: 380000, bw: 2.1},
+    {id: 'FG-LT22-01', name: 'Initial Pendant', cat: 'Pendant', fam: 'Initial', kadar: '22K', ongkos: 300000, bw: 2.6},
+    {id: 'FG-CP92-01', name: 'Silver Gemstone Ring', cat: 'Ring', fam: 'Gemstone', kadar: 'Silver 925', ongkos: 85000, bw: 5.0},
+    {id: 'FG-GP92-02', name: 'Silver Chain Bracelet', cat: 'Bracelet', fam: 'Chain', kadar: 'Silver 925', ongkos: 95000, bw: 11.0}];
   // serials with SPK link
   D.spks = []; D.serials = [];
   const locs = ['WFG', 'WFG', 'L-TP', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'];
   let spkN = 1;
   D.items.forEach((it, ii) => {
-    const spk = {id: `SPK-2611-${pad(spkN++, 3)}`, item: it.id, qty: 6, status: 'Selesai', created: ds(addDays(today(), -40 + ii))};
-    const spk2 = {id: `SPK-2612-${pad(spkN++, 3)}`, item: it.id, qty: 4, status: 'Selesai', created: ds(addDays(today(), -12 + ii % 5))};
+    const spk = {id: `SPK-2611-${pad(spkN++, 3)}`, item: it.id, qty: 6, status: 'Done', created: ds(addDays(today(), -40 + ii))};
+    const spk2 = {id: `SPK-2612-${pad(spkN++, 3)}`, item: it.id, qty: 4, status: 'Done', created: ds(addDays(today(), -12 + ii % 5))};
     D.spks.push(spk, spk2);
     for (let k = 0; k < 8; k++) {
       const w = +(it.bw * (0.93 + ((ii * 7 + k * 13) % 15) / 100)).toFixed(2);
       D.serials.push({id: `${it.id.replace('FG-', '')}-${pad(ii * 10 + k + 1)}`, item: it.id, kadar: it.kadar, berat: w,
-        spk: k < 5 ? spk.id : spk2.id, loc: locs[(k + ii) % locs.length], status: 'Tersedia', ref: ''});
+        spk: k < 5 ? spk.id : spk2.id, loc: locs[(k + ii) % locs.length], status: 'Available', ref: ''});
     }
   });
   D.sos = []; D.dos = []; D.invoices = []; D.payments = []; D.prs = []; D.sessions = []; D.posOrders = [];
@@ -432,20 +442,20 @@ const plFor = c => D.pricelists.find(p => p.tipe === (cust(c).tipe || 'Retail'))
 const pricePerGram = (plId, kadar) => (D.pricelists.find(p => p.id === plId) || D.pricelists[0]).g[kadar] || 0;
 const lineCalc = (l, plId) => { const it = item(l.item); const base = (+l.berat || 0) * pricePerGram(plId, it.kadar) + (+it.ongkos || 0) * (+l.qty || 1); return {base, sub: base * (1 - (+l.disc || 0) / 100)}; };
 const soTotal = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
-const arOpen = cid => D.invoices.filter(i => i.cust === cid && i.state !== 'Lunas').reduce((a, i) => a + i.total - i.paid, 0);
-const availBy = itemId => { const m = {}; D.serials.filter(s => s.item === itemId && s.status === 'Tersedia').forEach(s => m[s.loc] = (m[s.loc] || 0) + 1); return m; };
+const arOpen = cid => D.invoices.filter(i => i.cust === cid && i.state !== 'Paid').reduce((a, i) => a + i.total - i.paid, 0);
+const availBy = itemId => { const m = {}; D.serials.filter(s => s.item === itemId && s.status === 'Available').forEach(s => m[s.loc] = (m[s.loc] || 0) + 1); return m; };
 
 /* ---------- historical demo transactions so dashboard is alive ---------- */
 function seedHistory() {
   const saved = state.role; state.role = 'sales';
   const used = new Set();
-  const pick = (itemId, locs) => { const f = D.serials.find(s => s.item === itemId && s.status === 'Tersedia' && locs.includes(s.loc) && !used.has(s.id)); if (f) used.add(f.id); return f; };
+  const pick = (itemId, locs) => { const f = D.serials.find(s => s.item === itemId && s.status === 'Available' && locs.includes(s.loc) && !used.has(s.id)); if (f) used.add(f.id); return f; };
   const mkSO = (c, b, days, lines, opts = {}) => {
     const so = {id: nextNo('so', 'SO'), cust: c, branch: b, pl: plFor(c).id, date: ds(addDays(today(), -days)), user: ROLES[0].name, state: 'Draft', lines: [], approvedBy: '', note: ''};
     lines.forEach(([it, disc]) => { const s = pick(it, ['WFG', 'L-TP', 'L-CB', 'L-CS']); if (s) so.lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: disc || 0}); });
-    D.sos.push(so); log(so.id, 'Sales order dibuat');
+    D.sos.push(so); log(so.id, 'Sales order created');
     if (opts.state === 'Draft') return so;
-    if (opts.state === 'Menunggu Approval') { so.state = 'Menunggu Approval'; log(so.id, 'Dikirim untuk approval: total melebihi batas'); return so; }
+    if (opts.state === 'Pending Approval') { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: total exceeds limit'); return so; }
     confirmSO(so, true);
     if (opts.deliver) { const dd = D.dos.find(d => d.so === so.id); if (dd) { dd.lines.forEach(l => l.ok = true); validateDO(dd, true); } }
     if (opts.pay) { const inv = D.invoices.find(i => i.so === so.id); if (inv) payInvoice(inv, inv.total, 'Transfer', true); }
@@ -455,18 +465,18 @@ function seedHistory() {
   mkSO('C003', 'HO', 18, [['FG-CC18-01'], ['FG-AT18-01']], {deliver: true, pay: true});
   mkSO('C004', 'CB', 9, [['FG-GL17-02'], ['FG-LT22-01']], {deliver: true});
   mkSO('C002', 'HO', 4, [['FG-KL24-02'], ['FG-CC22-02']], {deliver: true});
-  mkSO('C003', 'HO', 2, [['FG-GL18-01'], ['FG-KL17-01'], ['FG-KL24-02'], ['FG-GL18-01'], ['FG-KL17-01']], {state: 'Menunggu Approval'});
+  mkSO('C003', 'HO', 2, [['FG-GL18-01'], ['FG-KL17-01'], ['FG-KL24-02'], ['FG-GL18-01'], ['FG-KL17-01']], {state: 'Pending Approval'});
   mkSO('C005', 'TP', 1, [['FG-CC18-01']], {});
   mkSO('C006', 'CS', 0, [['FG-AT18-01']], {state: 'Draft'});
   // MTO example
-  const mto = {id: nextNo('so', 'SO'), cust: 'C002', branch: 'HO', pl: 'RES', date: ds(addDays(today(), -3)), user: ROLES[0].name, state: 'Draft', approvedBy: '', note: 'Desain khusus inisial "SJ"',
+  const mto = {id: nextNo('so', 'SO'), cust: 'C002', branch: 'HO', pl: 'RES', date: ds(addDays(today(), -3)), user: ROLES[0].name, state: 'Draft', approvedBy: '', note: 'Custom design with initials "SJ"',
     lines: [{item: 'FG-LT22-01', serial: '', berat: 3.0, qty: 1, disc: 0, mto: true}]};
-  D.sos.push(mto); log(mto.id, 'Sales order dibuat (desain khusus)'); confirmSO(mto, true);
+  D.sos.push(mto); log(mto.id, 'Sales order created (custom design)'); confirmSO(mto, true);
   // POS history
   [['TP', 6, ['FG-CC22-02']], ['CB', 5, ['FG-CP92-01', 'FG-GP92-02']], ['CS', 3, ['FG-GL17-02']], ['TP', 2, ['FG-AT18-01']], ['EV', 1, ['FG-CP92-01']], ['CB', 0, ['FG-GP92-02']]].forEach(([b, days, its]) => {
     const l = D.locations.find(x => x.branch === b && x.type === 'Marketing');
     const lines = its.map(it => pick(it, [l.id])).filter(Boolean).map(s => ({serial: s.id, item: s.item, berat: s.berat, disc: 0}));
-    if (lines.length) posCheckout({branch: b, loc: l.id, cust: 'C001', lines, method: 'Tunai', sessionId: null, date: addDays(today(), -days)}, true);
+    if (lines.length) posCheckout({branch: b, loc: l.id, cust: 'C001', lines, method: 'Cash', sessionId: null, date: addDays(today(), -days)}, true);
   });
   D.logs.forEach(l => l.t -= 3600000); state.role = saved;
 }
@@ -474,12 +484,12 @@ function seedHistory() {
 /* ================= business logic ================= */
 function checkSO(so) {
   const total = soTotal(so), c = cust(so.cust), issues = [];
-  if (!so.lines.length) issues.push({lvl: 'b', msg: 'Sales order belum memiliki baris item.'});
-  so.lines.forEach((l, i) => { if (!l.serial && !l.mto) issues.push({lvl: 'b', msg: `Baris ${i + 1}: pilih serial FG atau tandai sebagai MTO.`}); });
+  if (!so.lines.length) issues.push({lvl: 'b', msg: 'Sales order has no item lines yet.'});
+  so.lines.forEach((l, i) => { if (!l.serial && !l.mto) issues.push({lvl: 'b', msg: `Line ${i + 1}: select an FG serial or mark it as MTO.`}); });
   const maxD = Math.max(0, ...so.lines.map(l => +l.disc || 0));
-  if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Diskon ${maxD}% melebihi batas ${D.rules.maxDisc}%: perlu approval supervisor.`});
-  if (total > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Total ${rp(total)} melebihi batas ${rp(D.rules.maxNoApproval)}: perlu approval supervisor.`});
-  if (c.limit > 0) { const open = arOpen(so.cust); if (open + total > c.limit) issues.push({lvl: 'w', appr: true, msg: `Limit kredit terlampaui: piutang berjalan ${rp(open)} + order ${rp(total)} > limit ${rp(c.limit)}.`}); }
+  if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Discount ${maxD}% exceeds the ${D.rules.maxDisc}% limit: supervisor approval required.`});
+  if (total > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Total ${rp(total)} exceeds the ${rp(D.rules.maxNoApproval)} limit: supervisor approval required.`});
+  if (c.limit > 0) { const open = arOpen(so.cust); if (open + total > c.limit) issues.push({lvl: 'w', appr: true, msg: `Credit limit exceeded: outstanding AR ${rp(open)} + order ${rp(total)} > limit ${rp(c.limit)}.`}); }
   return issues;
 }
 
@@ -487,43 +497,43 @@ function confirmSO(so, silent) {
   // reserve serials, create MTO requests, create DO
   so.lines.forEach(l => {
     if (l.mto) {
-      const pr = {id: nextNo('pr', 'MTO'), so: so.id, item: l.item, berat: l.berat, need: ds(addDays(today(), 21)), state: 'Diminta', spk: '', serial: ''};
-      D.prs.push(pr); log(so.id, `Baris ${item(l.item).name} diteruskan ke PPIC sebagai ${pr.id}`); log(pr.id, `Permintaan produksi dari ${so.id}`);
+      const pr = {id: nextNo('pr', 'MTO'), so: so.id, item: l.item, berat: l.berat, need: ds(addDays(today(), 21)), state: 'Requested', spk: '', serial: ''};
+      D.prs.push(pr); log(so.id, `Line ${item(l.item).name} forwarded to PPIC as ${pr.id}`); log(pr.id, `Production request from ${so.id}`);
     } else { const s = ser(l.serial); s.status = 'Reserved'; s.ref = so.id; }
   });
   so.state = 'Sales Order'; so.confirmed = Date.now();
-  log(so.id, 'Sales order dikonfirmasi; stok direservasi', so.lines.filter(l => l.serial).map(l => l.serial));
+  log(so.id, 'Sales order confirmed; stock reserved', so.lines.filter(l => l.serial).map(l => l.serial));
   const ready = so.lines.filter(l => l.serial);
   if (ready.length) makeDO(so, ready);
-  if (!silent) toast(`${so.id} dikonfirmasi`);
+  if (!silent) toast(`${so.id} confirmed`);
 }
 
 function makeDO(so, lines) {
-  const d = {id: nextNo('do', 'DO'), so: so.id, cust: so.cust, date: ds(today()), state: 'Siap Diambil', lines: lines.map(l => ({serial: l.serial, item: l.item, ok: false}))};
-  D.dos.push(d); log(so.id, `Delivery order ${d.id} dibuat otomatis`); log(d.id, `Dibuat dari ${so.id}`);
+  const d = {id: nextNo('do', 'DO'), so: so.id, cust: so.cust, date: ds(today()), state: 'Ready to Pick', lines: lines.map(l => ({serial: l.serial, item: l.item, ok: false}))};
+  D.dos.push(d); log(so.id, `Delivery order ${d.id} created automatically`); log(d.id, `Created from ${so.id}`);
   return d;
 }
 
 function validateDO(d, silent) {
-  d.state = 'Terkirim'; d.done = Date.now();
-  d.lines.forEach(l => { const s = ser(l.serial); s.status = 'Terjual'; s.loc = 'CUST'; s.ref = d.so; });
-  log(d.id, 'Picking terverifikasi scan serial; barang dikirim', d.lines.map(l => l.serial));
+  d.state = 'Delivered'; d.done = Date.now();
+  d.lines.forEach(l => { const s = ser(l.serial); s.status = 'Sold'; s.loc = 'CUST'; s.ref = d.so; });
+  log(d.id, 'Picking verified by serial scan; goods shipped', d.lines.map(l => l.serial));
   const so = D.sos.find(s => s.id === d.so);
   const lines = so.lines.filter(l => d.lines.some(x => x.serial === l.serial));
   const total = lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
   const c = cust(so.cust);
-  const inv = {id: nextNo('inv', 'INV'), so: so.id, pos: '', cust: so.cust, date: ds(today()), due: ds(addDays(today(), c.termin || 0)), total, paid: 0, state: 'Belum Lunas', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: lineCalc(l, so.pl).sub}))};
-  D.invoices.push(inv); log(so.id, `Invoice ${inv.id} dibuat otomatis dari ${d.id}; AR bertambah ${rp(total)}`); log(inv.id, `Dibuat otomatis dari ${d.id}`);
-  if (!silent) toast(`${d.id} tervalidasi, ${inv.id} terbit`);
+  const inv = {id: nextNo('inv', 'INV'), so: so.id, pos: '', cust: so.cust, date: ds(today()), due: ds(addDays(today(), c.termin || 0)), total, paid: 0, state: 'Unpaid', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: lineCalc(l, so.pl).sub}))};
+  D.invoices.push(inv); log(so.id, `Invoice ${inv.id} created automatically from ${d.id}; AR increased by ${rp(total)}`); log(inv.id, `Created automatically from ${d.id}`);
+  if (!silent) toast(`${d.id} validated, ${inv.id} issued`);
 }
 
 function payInvoice(inv, amt, method, silent) {
   amt = Math.min(+amt || 0, inv.total - inv.paid); if (amt <= 0) return;
-  inv.paid += amt; inv.state = inv.paid >= inv.total - 1 ? 'Lunas' : 'Sebagian';
+  inv.paid += amt; inv.state = inv.paid >= inv.total - 1 ? 'Paid' : 'Partial';
   D.payments.push({id: nextNo('pay', 'PAY'), inv: inv.id, date: ds(today()), amt, method});
-  log(inv.id, `Pembayaran ${rp(amt)} (${method}) dicatat; status ${inv.state}`);
-  if (inv.so) log(inv.so, `Pembayaran ${rp(amt)} untuk ${inv.id}`);
-  if (!silent) toast('Pembayaran tercatat, AR terbarui');
+  log(inv.id, `Payment of ${rp(amt)} (${method}) recorded; status ${inv.state}`);
+  if (inv.so) log(inv.so, `Payment of ${rp(amt)} for ${inv.id}`);
+  if (!silent) toast('Payment recorded, AR updated');
 }
 
 function posCheckout(o, silent) {
@@ -532,14 +542,14 @@ function posCheckout(o, silent) {
   const total = lines.reduce((a, l) => a + l.sub, 0);
   const p = {id: nextNo('pos', `POS-${o.branch}`), branch: o.branch, loc: o.loc, cust: o.cust, date: ds(o.date || today()), t: +(o.date || new Date()), method: o.method, total, lines, session: o.sessionId};
   D.posOrders.push(p);
-  lines.forEach(l => { const s = ser(l.serial); s.status = 'Terjual'; s.loc = 'CUST'; s.ref = p.id; });
-  const kredit = o.method === 'Kredit';
-  const inv = {id: nextNo('inv', 'INV'), so: '', pos: p.id, cust: o.cust, date: p.date, due: ds(addDays(o.date || today(), kredit ? cust(o.cust).termin : 0)), total, paid: kredit ? 0 : total, state: kredit ? 'Belum Lunas' : 'Lunas', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: l.sub}))};
+  lines.forEach(l => { const s = ser(l.serial); s.status = 'Sold'; s.loc = 'CUST'; s.ref = p.id; });
+  const kredit = o.method === 'Credit';
+  const inv = {id: nextNo('inv', 'INV'), so: '', pos: p.id, cust: o.cust, date: p.date, due: ds(addDays(o.date || today(), kredit ? cust(o.cust).termin : 0)), total, paid: kredit ? 0 : total, state: kredit ? 'Unpaid' : 'Paid', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: l.sub}))};
   D.invoices.push(inv);
   if (!kredit) D.payments.push({id: nextNo('pay', 'PAY'), inv: inv.id, date: p.date, amt: total, method: o.method});
-  log(p.id, `Penjualan POS ${br(o.branch).name}: ${lines.length} item, ${rp(total)} (${o.method}); stok etalase berkurang`, lines.map(l => l.serial));
-  log(inv.id, `Invoice otomatis dari ${p.id}`);
-  if (o.sessionId) { const s = D.sessions.find(x => x.id === o.sessionId); if (s) { s.sales += total; if (o.method === 'Tunai') s.cash += total; } }
+  log(p.id, `POS sale at ${br(o.branch).name}: ${lines.length} item(s), ${rp(total)} (${o.method}); display stock reduced`, lines.map(l => l.serial));
+  log(inv.id, `Automatic invoice from ${p.id}`);
+  if (o.sessionId) { const s = D.sessions.find(x => x.id === o.sessionId); if (s) { s.sales += total; if (o.method === 'Cash') s.cash += total; } }
   return p;
 }
 
@@ -547,12 +557,12 @@ function posCheckout(o, silent) {
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
   {id: 'dashboard', label: 'Dashboard'},
-  {id: 'sales', label: 'Penjualan', sub: [['quotations', 'Quotation'], ['orders', 'Sales Order'], ['approvals', 'Approval'], ['customers', 'Customer']]},
-  {id: 'pos', label: 'Kasir POS', sub: [['pos', 'Kasir'], ['sessions', 'Sesi Kasir'], ['posorders', 'Transaksi POS']]},
-  {id: 'ops', label: 'Pengiriman & MTO', sub: [['deliveries', 'Delivery Order'], ['mto', 'Permintaan Produksi (MTO)']]},
+  {id: 'sales', label: 'Sales', sub: [['quotations', 'Quotation'], ['orders', 'Sales Order'], ['approvals', 'Approval'], ['customers', 'Customer']]},
+  {id: 'pos', label: 'POS', sub: [['pos', 'Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions']]},
+  {id: 'ops', label: 'Delivery & MTO', sub: [['deliveries', 'Delivery Order'], ['mto', 'Production Requests (MTO)']]},
   {id: 'fin', label: 'Invoice & AR', sub: [['invoices', 'Invoice'], ['aging', 'AR Aging']]},
-  {id: 'rep', label: 'Laporan', sub: [['stock', 'Stok Produksi vs Marketing'], ['trace', 'Telusur Serial FG'], ['salesrep', 'Analisis Penjualan']]},
-  {id: 'cfg', label: 'Konfigurasi', sub: [['products', 'Produk FG'], ['pricelist', 'Pricelist'], ['rules', 'Aturan Approval'], ['locations', 'Lokasi & Cabang']]}];
+  {id: 'rep', label: 'Reports', sub: [['stock', 'Production vs Marketing Stock'], ['trace', 'FG Serial Trace'], ['salesrep', 'Sales Analysis']]},
+  {id: 'cfg', label: 'Configuration', sub: [['products', 'FG Products'], ['pricelist', 'Pricelist'], ['rules', 'Approval Rules'], ['locations', 'Locations & Branches']]}];
 const VMAP = {so: 'sales', do: 'ops', inv: 'fin'};
 const ICONS = {
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -570,14 +580,14 @@ function go(view, id = null) { state.view = view; state.id = id; state.q = ''; i
 function renderNav() {
   const cur = menuOf(state.view);
   $('#nav').innerHTML = MENUS.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m.id] || ''}</svg><span>${m.label}</span></button>`).join('');
-  $('#sub').innerHTML = (cur.sub || []).map(([v, l]) => `<button data-v="${v}" class="${state.view === v ? 'on' : ''}">${l}</button>`).join('') || '<span class="mut small" style="padding:8px 4px">Ringkasan Sales Order Management</span>';
+  $('#sub').innerHTML = (cur.sub || []).map(([v, l]) => `<button data-v="${v}" class="${state.view === v ? 'on' : ''}">${l}</button>`).join('') || '<span class="mut small" style="padding:8px 4px">Sales Order Management overview</span>';
   $('#sub').style.display = '';
 }
 
 const CP = (title, right = '', crumbs = []) => `<div class="cp"><div class="crumb">${crumbs.map(([t, v]) => `<a data-go="${v}">${esc(t)}</a> / `).join('')}${title}</div>${right}</div>`;
-const SR = ph => `<input class="search" id="q" placeholder="${ph}" value="${esc(state.q)}" aria-label="Cari">`;
+const SR = ph => `<input class="search" id="q" placeholder="${ph}" value="${esc(state.q)}" aria-label="Search">`;
 const tagState = s => {
-  const m = {'Draft': '', 'Quotation Terkirim': 'i', 'Menunggu Approval': 'w', 'Sales Order': 'ok', 'Selesai': 'ok', 'Batal': 'b', 'Ditolak': 'b', 'Siap Diambil': 'w', 'Terkirim': 'ok', 'Belum Lunas': 'w', 'Sebagian': 'i', 'Lunas': 'ok', 'Diminta': 'w', 'Diproduksi': 'i', 'Selesai Produksi': 'ok', 'Tersedia': 'ok', 'Reserved': 'w', 'Terjual': 'i', 'Buka': 'ok', 'Tutup': ''};
+  const m = {'Draft': '', 'Quotation Sent': 'i', 'Pending Approval': 'w', 'Sales Order': 'ok', 'Done': 'ok', 'Cancelled': 'b', 'Rejected': 'b', 'Ready to Pick': 'w', 'Delivered': 'ok', 'Unpaid': 'w', 'Partial': 'i', 'Paid': 'ok', 'Requested': 'w', 'In Production': 'i', 'Production Done': 'ok', 'Available': 'ok', 'Reserved': 'w', 'Sold': 'i', 'Open': 'ok', 'Closed': ''};
   return `<span class="tag ${m[s] ?? ''}">${esc(s)}</span>`;
 };
 const flt = (rows, f) => { const q = state.q.toLowerCase(); return q ? rows.filter(r => f(r).toLowerCase().includes(q)) : rows; };
@@ -591,9 +601,9 @@ V.dashboard = () => {
   const sToday = inv.filter(i => i.date === t0).reduce((a, i) => a + i.total, 0);
   const sMonth = inv.filter(i => i.date >= m0).reduce((a, i) => a + i.total, 0);
   const ar = inv.reduce((a, i) => a + i.total - i.paid, 0);
-  const waiting = D.sos.filter(s => s.state === 'Menunggu Approval').length;
-  const mtoAct = D.prs.filter(p => p.state !== 'Selesai Produksi').length;
-  const doOpen = D.dos.filter(d => d.state !== 'Terkirim').length;
+  const waiting = D.sos.filter(s => s.state === 'Pending Approval').length;
+  const mtoAct = D.prs.filter(p => p.state !== 'Production Done').length;
+  const doOpen = D.dos.filter(d => d.state !== 'Delivered').length;
   // by branch
   const byB = {}; D.branches.forEach(b => byB[b.id] = 0);
   D.invoices.forEach(i => { const b = i.so ? (D.sos.find(s => s.id === i.so) || {}).branch : (D.posOrders.find(p => p.id === i.pos) || {}).branch; if (b) byB[b] += i.total; });
@@ -601,43 +611,43 @@ V.dashboard = () => {
   const byC = {}; D.invoices.forEach(i => i.lines.forEach(l => { const c = item(l.item).cat; byC[c] = (byC[c] || 0) + l.sub; }));
   const maxC = Math.max(1, ...Object.values(byC));
   const recent = [...D.sos].reverse().slice(0, 6);
-  return CP('Dashboard Penjualan', `<button class="btn p" data-new="so">+ Quotation baru</button>`) + `
+  return CP('Sales Dashboard', `<button class="btn p" data-new="so">+ New quotation</button>`) + `
   <div class="grid g4">
-    <div class="card kpi hi"><div class="mut small">Penjualan bulan ini</div><div class="n">${rp(sMonth)}</div><div class="small">Hari ini ${rp(sToday)}</div></div>
-    <div class="card kpi"><div class="mut small">Piutang (AR) berjalan</div><div class="n">${rp(ar)}</div><div class="small mut">${inv.filter(i => i.state !== 'Lunas').length} invoice terbuka</div></div>
-    <div class="card kpi" style="cursor:pointer" data-go="approvals"><div class="mut small">SO menunggu approval</div><div class="n">${waiting}</div><div class="small mut">Klik untuk meninjau</div></div>
-    <div class="card kpi"><div class="mut small">Pengiriman & MTO aktif</div><div class="n">${doOpen} DO · ${mtoAct} MTO</div><div class="small mut">Belum selesai</div></div>
+    <div class="card kpi hi"><div class="mut small">Sales this month</div><div class="n">${rp(sMonth)}</div><div class="small">Today ${rp(sToday)}</div></div>
+    <div class="card kpi"><div class="mut small">Outstanding receivables (AR)</div><div class="n">${rp(ar)}</div><div class="small mut">${inv.filter(i => i.state !== 'Paid').length} open invoice(s)</div></div>
+    <div class="card kpi" style="cursor:pointer" data-go="approvals"><div class="mut small">SOs pending approval</div><div class="n">${waiting}</div><div class="small mut">Click to review</div></div>
+    <div class="card kpi"><div class="mut small">Active deliveries & MTO</div><div class="n">${doOpen} DO · ${mtoAct} MTO</div><div class="small mut">Not yet completed</div></div>
   </div>
   <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Penjualan per lokasi</h3><p class="small mut" style="margin:4px 0 10px">Sales order dan POS, realtime dari invoice</p>
+    <div class="card"><h3>Sales by location</h3><p class="small mut" style="margin:4px 0 10px">Sales orders and POS, real-time from invoices</p>
       ${D.branches.map(b => `<div class="bar"><span>${b.name}</span><span class="t"><i style="width:${byB[b.id] / maxB * 100}%"></i></span><span class="r">${rp(byB[b.id])}</span></div>`).join('')}</div>
-    <div class="card"><h3>Penjualan per kategori</h3><p class="small mut" style="margin:4px 0 10px">Berdasarkan baris invoice</p>
+    <div class="card"><h3>Sales by category</h3><p class="small mut" style="margin:4px 0 10px">Based on invoice lines</p>
       ${Object.entries(byC).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="bar"><span>${c}</span><span class="t"><i class="m" style="width:${v / maxC * 100}%"></i></span><span class="r">${rp(v)}</span></div>`).join('')}</div>
   </div>
-  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Sales order terbaru</h3><div class="scroll"><table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Customer</th><th>Lokasi</th><th class="r">Total</th><th>Status</th><th>Pengiriman</th><th>Invoice</th></tr></thead>
+  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Latest sales orders</h3><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total</th><th>Status</th><th>Delivery</th><th>Invoice</th></tr></thead>
   <tbody>${recent.map(soRow).join('')}</tbody></table></div></div>`;
 };
 
 function soFlags(so) {
   const dos = D.dos.filter(d => d.so === so.id), invs = D.invoices.filter(i => i.so === so.id), prs = D.prs.filter(p => p.so === so.id);
-  const del = !dos.length ? (prs.length && so.state === 'Sales Order' ? 'Menunggu produksi' : '–') : dos.every(d => d.state === 'Terkirim') && !prs.some(p => p.state !== 'Selesai Produksi') ? 'Terkirim' : 'Sebagian / proses';
-  const inv = !invs.length ? '–' : invs.every(i => i.state === 'Lunas') ? 'Lunas' : 'Belum Lunas';
+  const del = !dos.length ? (prs.length && so.state === 'Sales Order' ? 'Awaiting production' : '–') : dos.every(d => d.state === 'Delivered') && !prs.some(p => p.state !== 'Production Done') ? 'Delivered' : 'Partial / in progress';
+  const inv = !invs.length ? '–' : invs.every(i => i.state === 'Paid') ? 'Paid' : 'Unpaid';
   return {dos, invs, prs, del, inv};
 }
 const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open="so" data-id="${esc(so.id)}"><td><b>${esc(so.id)}</b></td><td>${fmtD(so.date)}</td><td>${esc(cust(so.cust).name)}</td><td>${esc(br(so.branch).name)}</td><td class="r">${rp(soTotal(so))}</td><td>${tagState(so.state)}</td><td class="small">${esc(f.del)}</td><td>${f.inv === '–' ? '–' : tagState(f.inv)}</td></tr>`; };
 
 const soList = (title, filter) => {
   const rows = flt(D.sos.filter(filter), s => s.id + cust(s.cust).name + s.state + br(s.branch).name).reverse();
-  return CP(title, SR('Cari nomor, customer, status…') + `<button class="btn p" data-new="so">+ Baru</button>`) +
-  `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Customer</th><th>Lokasi</th><th class="r">Total</th><th>Status</th><th>Pengiriman</th><th>Invoice</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">Belum ada data.</td></tr>'}</tbody></table></div></div>`;
+  return CP(title, SR('Search number, customer, status…') + `<button class="btn p" data-new="so">+ New</button>`) +
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total</th><th>Status</th><th>Delivery</th><th>Invoice</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">No data yet.</td></tr>'}</tbody></table></div></div>`;
 };
-V.quotations = () => soList('Quotation', s => ['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Ditolak'].includes(s.state));
-V.orders = () => soList('Sales Order', s => ['Sales Order', 'Selesai', 'Batal'].includes(s.state));
+V.quotations = () => soList('Quotation', s => ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(s.state));
+V.orders = () => soList('Sales Order', s => ['Sales Order', 'Done', 'Cancelled'].includes(s.state));
 V.approvals = () => {
-  const rows = D.sos.filter(s => s.state === 'Menunggu Approval');
+  const rows = D.sos.filter(s => s.state === 'Pending Approval');
   const isSup = state.role === 'sup';
-  return CP('Approval Sales Order') + (isSup ? '' : `<div class="alert w">Anda login sebagai <b>${esc(role().name)}</b>. Hanya Supervisor Sales yang dapat menyetujui. Keluar lalu masuk dengan akun supervisor untuk mencoba.</div>`) +
-  `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Customer</th><th class="r">Total</th><th>Alasan approval</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Setujui</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Tolak</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">Tidak ada SO yang menunggu approval.</td></tr>'}</tbody></table></div></div>`;
+  return CP('Approval Sales Order') + (isSup ? '' : `<div class="alert w">You are signed in as <b>${esc(role().name)}</b>. Only the Sales Supervisor can approve. Sign out and sign in with the supervisor account to try it.</div>`) +
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Customer</th><th class="r">Total</th><th>Approval reason</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Reject</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">No SOs pending approval.</td></tr>'}</tbody></table></div></div>`;
 };
 
 /* ----- SO form ----- */
@@ -647,79 +657,79 @@ function newSO() {
 }
 V.so = () => {
   let so = state.draft || D.sos.find(s => s.id === state.id);
-  if (!so) return CP('Sales order tidak ditemukan', '', [['Sales Order', 'orders']]);
-  const edit = ['Draft', 'Quotation Terkirim', 'Ditolak'].includes(so.state);
-  const steps = ['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Sales Order', 'Selesai'];
+  if (!so) return CP('Sales order not found', '', [['Sales Order', 'orders']]);
+  const edit = ['Draft', 'Quotation Sent', 'Rejected'].includes(so.state);
+  const steps = ['Draft', 'Quotation Sent', 'Pending Approval', 'Sales Order', 'Done'];
   const f = so._new ? {dos: [], invs: [], prs: []} : soFlags(so);
   const issues = so.lines.length ? checkSO(so) : [];
   const total = soTotal(so);
   const c = cust(so.cust);
-  const isQuo = ['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Ditolak'].includes(so.state);
+  const isQuo = ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state);
   let acts = '';
-  if (edit) acts += `<button class="btn p" data-act="so-save">Simpan</button>`;
-  if (so.state === 'Draft' && !so._new) acts += `<button class="btn" data-act="so-send">Kirim quotation</button>`;
-  if (edit) acts += `<button class="btn g" data-act="so-confirm">Konfirmasi order</button>`;
-  if (so.state === 'Menunggu Approval') acts += `<button class="btn g" data-act="approve" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled title="Hanya Supervisor"'}>Setujui</button><button class="btn d" data-act="reject" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled'}>Tolak</button>`;
-  if (['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Ditolak'].includes(so.state) && !so._new) acts += `<button class="btn d" data-act="so-cancel">Batalkan</button>`;
-  if (so.state === 'Sales Order' && f.invs.length && f.invs.every(i => i.state === 'Lunas') && f.del === 'Terkirim') acts += `<button class="btn" data-act="so-done">Tandai selesai</button>`;
+  if (edit) acts += `<button class="btn p" data-act="so-save">Save</button>`;
+  if (so.state === 'Draft' && !so._new) acts += `<button class="btn" data-act="so-send">Send quotation</button>`;
+  if (edit) acts += `<button class="btn g" data-act="so-confirm">Confirm order</button>`;
+  if (so.state === 'Pending Approval') acts += `<button class="btn g" data-act="approve" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled title="Supervisor only"'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled'}>Reject</button>`;
+  if (['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state) && !so._new) acts += `<button class="btn d" data-act="so-cancel">Cancel order</button>`;
+  if (so.state === 'Sales Order' && f.invs.length && f.invs.every(i => i.state === 'Paid') && f.del === 'Delivered') acts += `<button class="btn" data-act="so-done">Mark as done</button>`;
   const tl = [
-    ['Quotation dibuat', !so._new], ['Quotation dikirim / diverifikasi', so.state !== 'Draft' && !so._new],
-    ['Disetujui & dikonfirmasi (stok direservasi)', ['Sales Order', 'Selesai'].includes(so.state)],
-    ...(f.prs.length ? [['Produksi MTO selesai (' + f.prs.map(p => p.spk || p.id).join(', ') + ')', f.prs.every(p => p.state === 'Selesai Produksi')]] : []),
-    ['Barang dikirim', f.dos.length > 0 && f.dos.every(d => d.state === 'Terkirim') && !f.prs.some(p => p.state !== 'Selesai Produksi')],
-    ['Invoice terbit', f.invs.length > 0], ['Lunas', f.invs.length > 0 && f.invs.every(i => i.state === 'Lunas')]];
+    ['Quotation created', !so._new], ['Quotation sent / verified', so.state !== 'Draft' && !so._new],
+    ['Approved & confirmed (stock reserved)', ['Sales Order', 'Done'].includes(so.state)],
+    ...(f.prs.length ? [['MTO production done (' + f.prs.map(p => p.spk || p.id).join(', ') + ')', f.prs.every(p => p.state === 'Production Done')]] : []),
+    ['Goods shipped', f.dos.length > 0 && f.dos.every(d => d.state === 'Delivered') && !f.prs.some(p => p.state !== 'Production Done')],
+    ['Invoice issued', f.invs.length > 0], ['Paid', f.invs.length > 0 && f.invs.every(i => i.state === 'Paid')]];
   const logs = D.logs.filter(l => l.doc === so.id).reverse();
   const smart = so._new ? '' : `<div class="smart">
     <button data-go="deliveries" data-q="${esc(so.id)}"><b>${f.dos.length}</b>Delivery</button>
-    <button data-go="mto" data-q="${esc(so.id)}"><b>${f.prs.length}</b>Produksi MTO</button>
+    <button data-go="mto" data-q="${esc(so.id)}"><b>${f.prs.length}</b>MTO Production</button>
     <button data-go="invoices" data-q="${esc(so.id)}"><b>${f.invs.length}</b>Invoice</button></div>`;
   const opt = (arr, v, lab) => arr.map(x => `<option value="${esc(x.id)}" ${x.id === v ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
   const lineRows = so.lines.map((l, i) => {
     const it = item(l.item), lc = lineCalc(l, so.pl);
-    const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Tersedia' || (s.ref === so.id && so.id)) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'].includes(s.loc));
+    const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Available' || (s.ref === so.id && so.id)) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'].includes(s.loc));
     const am = availBy(l.item);
-    const availTxt = Object.entries(am).map(([k, n]) => `${loc(k).name}: ${n}`).join(' · ') || 'Stok kosong di semua lokasi';
+    const availTxt = Object.entries(am).map(([k, n]) => `${loc(k).name}: ${n}`).join(' · ') || 'Out of stock at all locations';
     if (!edit) {
       const s = l.serial ? ser(l.serial) : null;
-      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – produksi baru</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
+      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – new production</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
     }
-    return `<tr><td><select data-li="${i}" data-k="item" aria-label="Produk">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Stok realtime: ${esc(availTxt)}</div></td>
-      <td><select data-li="${i}" data-k="serial" aria-label="Serial"><option value="__mto" ${l.mto ? 'selected' : ''}>MTO – buat produksi baru</option>${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
-      <td class="r">${l.mto ? `<input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:80px" aria-label="Estimasi berat">` : gr(l.berat)}</td>
+    return `<tr><td><select data-li="${i}" data-k="item" aria-label="Product">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Real-time stock: ${esc(availTxt)}</div></td>
+      <td><select data-li="${i}" data-k="serial" aria-label="Serial"><option value="__mto" ${l.mto ? 'selected' : ''}>MTO – create new production</option>${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
+      <td class="r">${l.mto ? `<input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:80px" aria-label="Estimated weight">` : gr(l.berat)}</td>
       <td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td>
-      <td class="r"><input type="number" min="0" max="100" step="0.5" data-li="${i}" data-k="disc" value="${esc(l.disc || 0)}" style="width:64px" aria-label="Diskon"></td>
-      <td class="r"><b>${rp(lc.sub)}</b></td><td><button class="x" data-del="${i}" aria-label="Hapus baris">×</button></td></tr>`;
+      <td class="r"><input type="number" min="0" max="100" step="0.5" data-li="${i}" data-k="disc" value="${esc(l.disc || 0)}" style="width:64px" aria-label="Discount"></td>
+      <td class="r"><b>${rp(lc.sub)}</b></td><td><button class="x" data-del="${i}" aria-label="Remove line">×</button></td></tr>`;
   }).join('');
-  return CP(so._new ? 'Baru' : esc(so.id), '', [[isQuo ? 'Quotation' : 'Sales Order', isQuo ? 'quotations' : 'orders']]) + `
-  <div class="bar2"><div class="acts">${acts}</div><div class="status">${steps.map(s => `<span class="${s === so.state || (so.state === 'Ditolak' && s === 'Draft') ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  return CP(so._new ? 'New' : esc(so.id), '', [[isQuo ? 'Quotation' : 'Sales Order', isQuo ? 'quotations' : 'orders']]) + `
+  <div class="bar2"><div class="acts">${acts}</div><div class="status">${steps.map(s => `<span class="${s === so.state || (so.state === 'Rejected' && s === 'Draft') ? 'on' : ''}">${s}</span>`).join('')}</div></div>
   <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px" id="soGrid">
   <div class="card">
     ${smart}
-    <div class="mut small">${isQuo ? 'Quotation' : 'Sales Order'}${so.state === 'Batal' ? ' · dibatalkan' : ''}${so.state === 'Ditolak' ? ' · ditolak supervisor, silakan revisi' : ''}</div>
-    <div class="docno">${so._new ? 'Quotation baru' : esc(so.id)}</div>
+    <div class="mut small">${isQuo ? 'Quotation' : 'Sales Order'}${so.state === 'Cancelled' ? ' · cancelled' : ''}${so.state === 'Rejected' ? ' · rejected by supervisor, please revise' : ''}</div>
+    <div class="docno">${so._new ? 'New quotation' : esc(so.id)}</div>
     <div class="fields">
       <div class="f"><label for="fc">Customer</label>${edit ? `<select id="fc" data-k="cust">${opt(D.customers, so.cust, x => x.name)}</select>` : esc(c.name)}</div>
-      <div class="f"><label>Tanggal</label>${fmtD(so.date)}</div>
-      <div class="f"><label for="fb">Lokasi penjualan</label>${edit ? `<select id="fb" data-k="branch">${opt(D.branches, so.branch, x => x.name)}</select>` : esc(br(so.branch).name)}</div>
+      <div class="f"><label>Date</label>${fmtD(so.date)}</div>
+      <div class="f"><label for="fb">Sales location</label>${edit ? `<select id="fb" data-k="branch">${opt(D.branches, so.branch, x => x.name)}</select>` : esc(br(so.branch).name)}</div>
       <div class="f"><label>Pricelist</label>${esc((D.pricelists.find(p => p.id === so.pl) || {}).name)}</div>
-      <div class="f"><label>Tipe order</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (stok tersedia)'}</div>
+      <div class="f"><label>Order type</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (in stock)'}</div>
       <div class="f"><label>Sales</label>${esc(so.user)}</div>
-      <div class="f"><label>Limit kredit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Tunai'}</div>
-      <div class="f"><label>Termin</label>${c.termin ? c.termin + ' hari' : 'Tunai'}</div>
-      ${so.approvedBy ? `<div class="f"><label>Disetujui oleh</label>${esc(so.approvedBy)}</div>` : ''}
-      <div class="f"><label for="fn">Catatan</label>${edit ? `<input id="fn" data-k="note" value="${esc(so.note)}">` : esc(so.note || '–')}</div>
+      <div class="f"><label>Credit limit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Cash'}</div>
+      <div class="f"><label>Payment terms</label>${c.termin ? c.termin + ' days' : 'Cash'}</div>
+      ${so.approvedBy ? `<div class="f"><label>Approved by</label>${esc(so.approvedBy)}</div>` : ''}
+      <div class="f"><label for="fn">Notes</label>${edit ? `<input id="fn" data-k="note" value="${esc(so.note)}">` : esc(so.note || '–')}</div>
     </div>
     ${edit && issues.length ? issues.map(i => `<div class="alert ${i.lvl}">${esc(i.msg)}</div>`).join('') : ''}
-    ${edit && so.lines.length && !issues.length ? '<div class="alert ok">Harga, limit kredit, dan stok tervalidasi. Order dapat langsung dikonfirmasi tanpa approval.</div>' : ''}
-    <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial FG</th><th class="r">Berat</th><th class="r">Harga/gram</th><th class="r">Ongkos</th><th class="r">Disc</th><th class="r">Subtotal</th><th></th></tr></thead>
-    <tbody>${lineRows || `<tr><td colspan="8" class="mut">Belum ada baris. ${edit ? 'Tambahkan produk di bawah.' : ''}</td></tr>`}</tbody></table></div>
-    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Pilih produk">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Tambah produk</button></div>` : ''}
-    <div class="tot"><div><span class="mut">Total sebelum diskon</span><span>${rp(so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0))}</span></div><div class="big"><span>Total</span><span>${rp(total)}</span></div></div>
-    <p class="small mut">Harga = berat × harga per gram sesuai kadar dan pricelist + ongkos pembuatan, dikurangi diskon.</p>
+    ${edit && so.lines.length && !issues.length ? '<div class="alert ok">Price, credit limit and stock validated. The order can be confirmed directly without approval.</div>' : ''}
+    <div class="scroll"><table><thead><tr><th>Product</th><th>Serial FG</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Subtotal</th><th></th></tr></thead>
+    <tbody>${lineRows || `<tr><td colspan="8" class="mut">No lines yet. ${edit ? 'Add products below.' : ''}</td></tr>`}</tbody></table></div>
+    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select product">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Add product</button></div>` : ''}
+    <div class="tot"><div><span class="mut">Total before discount</span><span>${rp(so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0))}</span></div><div class="big"><span>Total</span><span>${rp(total)}</span></div></div>
+    <p class="small mut">Price = weight × price per gram for the karat and pricelist + making fee, less discount.</p>
   </div>
   <div class="grid" style="align-content:start">
-    <div class="card"><h3 style="margin-bottom:8px;font-size:16px">Status pesanan</h3><ul class="tl">${tl.map(([t, d]) => `<li class="${d ? 'd' : ''}">${esc(t)}</li>`).join('')}</ul></div>
-    <div class="card chat"><h3 style="margin-bottom:6px;font-size:16px">Riwayat dokumen</h3>${logs.map(l => `<div><b>${esc(l.user)}</b> <span class="mut">${fmtT(l.t)}</span><br>${esc(l.msg)}</div>`).join('') || '<div class="mut">Belum ada aktivitas.</div>'}</div>
+    <div class="card"><h3 style="margin-bottom:8px;font-size:16px">Order status</h3><ul class="tl">${tl.map(([t, d]) => `<li class="${d ? 'd' : ''}">${esc(t)}</li>`).join('')}</ul></div>
+    <div class="card chat"><h3 style="margin-bottom:6px;font-size:16px">Document history</h3>${logs.map(l => `<div><b>${esc(l.user)}</b> <span class="mut">${fmtT(l.t)}</span><br>${esc(l.msg)}</div>`).join('') || '<div class="mut">No activity yet.</div>'}</div>
   </div></div>`;
 }
 
@@ -727,118 +737,118 @@ V.so = () => {
 V.pos = () => {
   const P = state.pos;
   const myB = role().branch === 'HO' ? 'TP' : role().branch;
-  const open = D.sessions.find(s => s.state === 'Buka' && s.branch === (P ? P.branch : myB));
+  const open = D.sessions.find(s => s.state === 'Open' && s.branch === (P ? P.branch : myB));
   if (!P || !open) {
     const opts = D.branches.filter(b => b.id !== 'HO');
-    return CP('Kasir POS') + `<div class="card" style="max-width:560px"><h3>Buka sesi kasir</h3><p class="mut small">Pilih lokasi penjualan, lalu masukkan saldo kas awal. Sesi yang masih terbuka akan dilanjutkan.</p>
-    <div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pb">Lokasi</label><select id="pb">${opts.map(b => `<option value="${b.id}" ${b.id === myB ? 'selected' : ''}>${b.name}${D.sessions.some(s => s.state === 'Buka' && s.branch === b.id) ? ' (sesi terbuka)' : ''}</option>`).join('')}</select></div>
-    <div class="f"><label for="pc">Kas awal</label><input id="pc" type="number" min="0" step="50000" value="2000000"></div></div>
-    <button class="btn p" data-act="pos-open">Buka / lanjutkan sesi</button></div>`;
+    return CP('POS Cashier') + `<div class="card" style="max-width:560px"><h3>Open cashier session</h3><p class="mut small">Select a sales location, then enter the opening cash balance. Any session still open will be resumed.</p>
+    <div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pb">Location</label><select id="pb">${opts.map(b => `<option value="${b.id}" ${b.id === myB ? 'selected' : ''}>${b.name}${D.sessions.some(s => s.state === 'Open' && s.branch === b.id) ? ' (session open)' : ''}</option>`).join('')}</select></div>
+    <div class="f"><label for="pc">Opening cash</label><input id="pc" type="number" min="0" step="50000" value="2000000"></div></div>
+    <button class="btn p" data-act="pos-open">Open / resume session</button></div>`;
   }
   const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
-  const stock = D.serials.filter(s => s.loc === l.id && s.status === 'Tersedia' && !P.cart.some(c => c.serial === s.id));
+  const stock = D.serials.filter(s => s.loc === l.id && s.status === 'Available' && !P.cart.some(c => c.serial === s.id));
   const plid = plFor(P.cust).id;
   const total = P.cart.reduce((a, c) => a + lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub, 0);
-  return CP(`Kasir POS · ${esc(br(P.branch).name)}`, `<span class="mut small">${esc(open.id)} · dibuka ${fmtT(open.opened)}</span><button class="btn" data-act="pos-close">Tutup sesi</button>`) + `
+  return CP(`POS Cashier · ${esc(br(P.branch).name)}`, `<span class="mut small">${esc(open.id)} · opened ${fmtT(open.opened)}</span><button class="btn" data-act="pos-close">Close session</button>`) + `
   <div class="pos">
     <div class="card">
-      <form class="scan" id="scanF"><input id="scan" placeholder="Scan / ketik barcode serial FG, lalu Enter" autocomplete="off" aria-label="Scan barcode"><button class="btn p">Scan</button></form>
-      <p class="small mut" style="margin:8px 0 0">Stok etalase ${esc(l.name)}: ${stock.length} item. Klik kartu produk untuk mensimulasikan scan.</p>
-      <div class="prods">${stock.map(s => { const it = item(s.item); return `<button class="prod" data-scan="${esc(s.id)}"><div class="pic">${esc(it.kadar)}</div><b>${esc(it.name)}</b><span>${esc(s.id)} · ${gr(s.berat)}</span><br><span>${rp(lineCalc({item: s.item, berat: s.berat, qty: 1}, plid).sub)}</span></button>`; }).join('') || '<p class="mut">Stok etalase habis. Minta transfer dari gudang.</p>'}</div>
+      <form class="scan" id="scanF"><input id="scan" placeholder="Scan / type an FG serial barcode, then press Enter" autocomplete="off" aria-label="Scan barcode"><button class="btn p">Scan</button></form>
+      <p class="small mut" style="margin:8px 0 0">Display stock at ${esc(l.name)}: ${stock.length} item(s). Click a product card to simulate a scan.</p>
+      <div class="prods">${stock.map(s => { const it = item(s.item); return `<button class="prod" data-scan="${esc(s.id)}"><div class="pic">${esc(it.kadar)}</div><b>${esc(it.name)}</b><span>${esc(s.id)} · ${gr(s.berat)}</span><br><span>${rp(lineCalc({item: s.item, berat: s.berat, qty: 1}, plid).sub)}</span></button>`; }).join('') || '<p class="mut">Display stock is empty. Request a transfer from the warehouse.</p>'}</div>
     </div>
     <div class="card cart">
       <div class="f" style="grid-template-columns:90px 1fr"><label for="pcu">Customer</label><select id="pcu">${D.customers.map(c => `<option value="${c.id}" ${c.id === P.cust ? 'selected' : ''}>${esc(c.name)} (${c.tipe})</option>`).join('')}</select></div>
-      <div class="scroll"><table><thead><tr><th>Item</th><th class="r">Berat</th><th class="r">Harga</th><th></th></tr></thead><tbody>
-      ${P.cart.map((c, i) => `<tr><td><b>${esc(item(c.item).name)}</b><div class="avail">${esc(c.serial)}</div></td><td class="r">${gr(c.berat)}</td><td class="r">${rp(lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub)}</td><td><button class="x" data-cdel="${i}" aria-label="Hapus">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="mut">Keranjang kosong. Scan barcode untuk menambah item.</td></tr>'}
+      <div class="scroll"><table><thead><tr><th>Item</th><th class="r">Weight</th><th class="r">Price</th><th></th></tr></thead><tbody>
+      ${P.cart.map((c, i) => `<tr><td><b>${esc(item(c.item).name)}</b><div class="avail">${esc(c.serial)}</div></td><td class="r">${gr(c.berat)}</td><td class="r">${rp(lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub)}</td><td><button class="x" data-cdel="${i}" aria-label="Remove">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="mut">Cart is empty. Scan a barcode to add items.</td></tr>'}
       </tbody></table></div>
       <div class="tot" style="justify-content:stretch"><div class="big" style="grid-template-columns:1fr auto"><span style="text-align:left">Total</span><span>${rp(total)}</span></div></div>
-      <div class="pay">${['Tunai', 'Transfer', 'EDC / Kartu', 'Kredit'].map(m => `<button class="${P.method === m ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
-      ${P.method === 'Kredit' && !cust(P.cust).limit ? '<div class="alert b">Customer ini tidak memiliki limit kredit.</div>' : ''}
-      <button class="btn g" data-act="pos-pay" ${P.cart.length ? '' : 'disabled'} style="min-height:50px;font-size:16px">Bayar ${rp(total)}</button>
+      <div class="pay">${['Cash', 'Transfer', 'EDC / Card', 'Credit'].map(m => `<button class="${P.method === m ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
+      ${P.method === 'Credit' && !cust(P.cust).limit ? '<div class="alert b">This customer has no credit limit.</div>' : ''}
+      <button class="btn g" data-act="pos-pay" ${P.cart.length ? '' : 'disabled'} style="min-height:50px;font-size:16px">Pay ${rp(total)}</button>
     </div>
   </div>`;
 };
-V.sessions = () => CP('Sesi Kasir') + `<div class="card"><div class="scroll"><table><thead><tr><th>Sesi</th><th>Lokasi</th><th>Kasir</th><th>Dibuka</th><th>Ditutup</th><th class="r">Penjualan</th><th class="r">Kas seharusnya</th><th class="r">Kas dihitung</th><th class="r">Selisih</th><th>Status</th></tr></thead><tbody>
-${[...D.sessions].reverse().map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(br(s.branch).name)}</td><td>${esc(s.user)}</td><td>${fmtT(s.opened)}</td><td>${s.closed ? fmtT(s.closed) : '–'}</td><td class="r">${rp(s.sales)}</td><td class="r">${rp(s.start + s.cash)}</td><td class="r">${s.counted != null ? rp(s.counted) : '–'}</td><td class="r">${s.counted != null ? rp(s.counted - s.start - s.cash) : '–'}</td><td>${tagState(s.state)}</td></tr>`).join('') || '<tr><td colspan="10" class="mut">Belum ada sesi. Buka dari menu Kasir.</td></tr>'}</tbody></table></div></div>`;
+V.sessions = () => CP('Cashier Sessions') + `<div class="card"><div class="scroll"><table><thead><tr><th>Session</th><th>Location</th><th>Cashier</th><th>Opened</th><th>Closed</th><th class="r">Sales</th><th class="r">Expected cash</th><th class="r">Counted cash</th><th class="r">Difference</th><th>Status</th></tr></thead><tbody>
+${[...D.sessions].reverse().map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(br(s.branch).name)}</td><td>${esc(s.user)}</td><td>${fmtT(s.opened)}</td><td>${s.closed ? fmtT(s.closed) : '–'}</td><td class="r">${rp(s.sales)}</td><td class="r">${rp(s.start + s.cash)}</td><td class="r">${s.counted != null ? rp(s.counted) : '–'}</td><td class="r">${s.counted != null ? rp(s.counted - s.start - s.cash) : '–'}</td><td>${tagState(s.state)}</td></tr>`).join('') || '<tr><td colspan="10" class="mut">No sessions yet. Open one from the Cashier menu.</td></tr>'}</tbody></table></div></div>`;
 V.posorders = () => { const rows = flt([...D.posOrders].reverse(), p => p.id + br(p.branch).name + cust(p.cust).name + p.lines.map(l => l.serial).join(' '));
-  return CP('Transaksi POS', SR('Cari nomor, lokasi, serial…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Waktu</th><th>Lokasi</th><th>Customer</th><th>Item</th><th>Metode</th><th class="r">Total</th></tr></thead><tbody>
-  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada transaksi.</td></tr>'}</tbody></table></div></div>`; };
+  return CP('POS Transactions', SR('Search number, location, serial…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Time</th><th>Location</th><th>Customer</th><th>Item</th><th>Method</th><th class="r">Total</th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No transactions yet.</td></tr>'}</tbody></table></div></div>`; };
 
 /* ----- Delivery ----- */
 V.deliveries = () => { const rows = flt([...D.dos].reverse(), d => d.id + d.so + cust(d.cust).name + d.state);
-  return CP('Delivery Order', SR('Cari DO, SO, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sumber</th><th>Customer</th><th>Tanggal</th><th>Item</th><th>Status</th></tr></thead><tbody>
-  ${rows.map(d => `<tr class="click" data-open="do" data-id="${esc(d.id)}"><td><b>${esc(d.id)}</b></td><td>${esc(d.so)}</td><td>${esc(cust(d.cust).name)}</td><td>${fmtD(d.date)}</td><td>${d.lines.length}</td><td>${tagState(d.state)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada delivery order.</td></tr>'}</tbody></table></div></div>`; };
+  return CP('Delivery Order', SR('Search DO, SO, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Source</th><th>Customer</th><th>Date</th><th>Item</th><th>Status</th></tr></thead><tbody>
+  ${rows.map(d => `<tr class="click" data-open="do" data-id="${esc(d.id)}"><td><b>${esc(d.id)}</b></td><td>${esc(d.so)}</td><td>${esc(cust(d.cust).name)}</td><td>${fmtD(d.date)}</td><td>${d.lines.length}</td><td>${tagState(d.state)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">No delivery orders yet.</td></tr>'}</tbody></table></div></div>`; };
 V.do = () => {
-  const d = D.dos.find(x => x.id === state.id); if (!d) return CP('DO tidak ditemukan', '', [['Delivery Order', 'deliveries']]);
-  const done = d.state === 'Terkirim', all = d.lines.every(l => l.ok), canG = state.role === 'gudang';
+  const d = D.dos.find(x => x.id === state.id); if (!d) return CP('DO not found', '', [['Delivery Order', 'deliveries']]);
+  const done = d.state === 'Delivered', all = d.lines.every(l => l.ok), canG = state.role === 'gudang';
   return CP(esc(d.id), '', [['Delivery Order', 'deliveries']]) + `
-  <div class="bar2"><div class="acts">${!done ? `<button class="btn g" data-act="do-validate" ${all && canG ? '' : 'disabled'}>Validasi pengiriman</button>` : ''}</div><div class="status">${['Siap Diambil', 'Terkirim'].map(s => `<span class="${s === d.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
-  ${!done && !canG ? '<div class="alert w">Picking dan validasi dilakukan oleh peran Inventory. Keluar lalu masuk dengan akun Inventory untuk mencoba.</div>' : ''}
-  <div class="card"><div class="docno">${esc(d.id)}</div><div class="fields"><div class="f"><label>Sumber</label><a href="#" data-open="so" data-id="${esc(d.so)}">${esc(d.so)}</a></div><div class="f"><label>Customer</label>${esc(cust(d.cust).name)}</div><div class="f"><label>Tanggal</label>${fmtD(d.date)}</div></div>
-  ${!done ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan serial FG yang diambil dari rak, lalu Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
-  <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial direservasi</th><th>Lokasi</th><th class="r">Berat</th><th>SPK asal</th><th>Picking</th></tr></thead><tbody>
-  ${d.lines.map(l => { const s = ser(l.serial); return `<tr><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b></td><td>${done ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Terscan</span>' : `<span class="tag w">Belum</span>${canG && !done ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulasi scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
-  <p class="small mut">Sistem menolak serial yang tidak sesuai reservasi, sehingga barang yang dikirim pasti sesuai pesanan dan histori SPK-nya tercatat.</p></div>`;
+  <div class="bar2"><div class="acts">${!done ? `<button class="btn g" data-act="do-validate" ${all && canG ? '' : 'disabled'}>Validate delivery</button>` : ''}</div><div class="status">${['Ready to Pick', 'Delivered'].map(s => `<span class="${s === d.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  ${!done && !canG ? '<div class="alert w">Picking and validation are done by the Inventory role. Sign out and sign in with the Inventory account to try it.</div>' : ''}
+  <div class="card"><div class="docno">${esc(d.id)}</div><div class="fields"><div class="f"><label>Source</label><a href="#" data-open="so" data-id="${esc(d.so)}">${esc(d.so)}</a></div><div class="f"><label>Customer</label>${esc(cust(d.cust).name)}</div><div class="f"><label>Date</label>${fmtD(d.date)}</div></div>
+  ${!done ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan the FG serial picked from the shelf, then press Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
+  <div class="scroll"><table><thead><tr><th>Product</th><th>Reserved serial</th><th>Location</th><th class="r">Weight</th><th>Source SPK</th><th>Picking</th></tr></thead><tbody>
+  ${d.lines.map(l => { const s = ser(l.serial); return `<tr><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b></td><td>${done ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Scanned</span>' : `<span class="tag w">Pending</span>${canG && !done ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulate scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
+  <p class="small mut">The system rejects serials that do not match the reservation, so shipped goods always match the order and their SPK history is recorded.</p></div>`;
 };
 
 /* ----- MTO ----- */
 V.mto = () => { const rows = flt([...D.prs].reverse(), p => p.id + p.so + item(p.item).name + p.state + p.spk);
-  return CP('Permintaan Produksi (MTO)', SR('Cari nomor, SO, SPK…')) + `<p class="small mut" style="margin-top:-6px">Simulasi sisi PPIC/produksi untuk demo integrasi; proses produksi berada di luar ruang lingkup blueprint.</p>${state.role === 'ppic' ? '' : `<div class="alert w">Anda login sebagai <b>${esc(role().name)}</b>. Penerbitan SPK dan penerimaan FG dilakukan oleh peran Production Planning. Keluar lalu masuk dengan akun Production Planning untuk mencoba.</div>`}<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sales order</th><th>Produk</th><th class="r">Est. berat</th><th>Dibutuhkan</th><th>SPK</th><th>Status</th><th></th></tr></thead><tbody>
-  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td><a href="#" data-open="so" data-id="${esc(p.so)}">${esc(p.so)}</a></td><td>${esc(item(p.item).name)}</td><td class="r">${gr(p.berat)}</td><td>${fmtD(p.need)}</td><td>${esc(p.spk || '–')}</td><td>${tagState(p.state)}</td><td class="r">${p.state === 'Diminta' ? `<button class="btn" data-act="mto-start" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Hanya Production Planning"'}>Terbitkan SPK</button>` : p.state === 'Diproduksi' ? `<button class="btn g" data-act="mto-done" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Hanya Production Planning"'}>Selesai & terima FG</button>` : `<a href="#" data-trace="${esc(p.serial)}">${esc(p.serial)}</a>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada permintaan produksi.</td></tr>'}</tbody></table></div></div>`; };
+  return CP('Production Requests (MTO)', SR('Search number, SO, SPK…')) + `<p class="small mut" style="margin-top:-6px">Simulation of the PPIC/production side for the integration demo; the production process is outside the blueprint scope.</p>${state.role === 'ppic' ? '' : `<div class="alert w">You are signed in as <b>${esc(role().name)}</b>. Issuing SPKs and receiving FG are done by the Production Planning role. Sign out and sign in with the Production Planning account to try it.</div>`}<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Sales order</th><th>Product</th><th class="r">Est. weight</th><th>Needed by</th><th>SPK</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td><a href="#" data-open="so" data-id="${esc(p.so)}">${esc(p.so)}</a></td><td>${esc(item(p.item).name)}</td><td class="r">${gr(p.berat)}</td><td>${fmtD(p.need)}</td><td>${esc(p.spk || '–')}</td><td>${tagState(p.state)}</td><td class="r">${p.state === 'Requested' ? `<button class="btn" data-act="mto-start" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Production Planning only"'}>Issue SPK</button>` : p.state === 'In Production' ? `<button class="btn g" data-act="mto-done" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Production Planning only"'}>Complete & receive FG</button>` : `<a href="#" data-trace="${esc(p.serial)}">${esc(p.serial)}</a>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No production requests yet.</td></tr>'}</tbody></table></div></div>`; };
 
 /* ----- Invoices ----- */
 V.invoices = () => { const rows = flt([...D.invoices].reverse(), i => i.id + (i.so || i.pos) + cust(i.cust).name + i.state);
-  return CP('Invoice', SR('Cari invoice, SO, POS, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sumber</th><th>Customer</th><th>Tanggal</th><th>Jatuh tempo</th><th class="r">Total</th><th class="r">Sisa</th><th>Status</th></tr></thead><tbody>
-  ${rows.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td>${esc(i.so || i.pos)}</td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}</td><td class="r">${rp(i.total)}</td><td class="r">${rp(i.total - i.paid)}</td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada invoice.</td></tr>'}</tbody></table></div></div>`; };
+  return CP('Invoice', SR('Search invoice, SO, POS, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Source</th><th>Customer</th><th>Date</th><th>Due date</th><th class="r">Total</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>
+  ${rows.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td>${esc(i.so || i.pos)}</td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}</td><td class="r">${rp(i.total)}</td><td class="r">${rp(i.total - i.paid)}</td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No invoices yet.</td></tr>'}</tbody></table></div></div>`; };
 V.inv = () => {
-  const i = D.invoices.find(x => x.id === state.id); if (!i) return CP('Invoice tidak ditemukan', '', [['Invoice', 'invoices']]);
+  const i = D.invoices.find(x => x.id === state.id); if (!i) return CP('Invoice not found', '', [['Invoice', 'invoices']]);
   const pays = D.payments.filter(p => p.inv === i.id), canF = state.role === 'fin';
-  return CP(esc(i.id), '', [['Invoice', 'invoices']]) + `<div class="bar2"><div class="acts">${i.state !== 'Lunas' ? `<button class="btn g" data-act="inv-pay" ${canF ? '' : 'disabled title="Hanya Finance"'}>Catat pembayaran</button>` : ''}</div><div class="status">${['Belum Lunas', 'Sebagian', 'Lunas'].map(s => `<span class="${s === i.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
-  ${i.state !== 'Lunas' && !canF ? '<div class="alert w">Pembayaran dicatat oleh peran Finance (AR).</div>' : ''}
-  <div class="card"><div class="docno">${esc(i.id)}</div><div class="fields"><div class="f"><label>Customer</label>${esc(cust(i.cust).name)}</div><div class="f"><label>Sumber</label>${i.so ? `<a href="#" data-open="so" data-id="${esc(i.so)}">${esc(i.so)}</a>` : esc(i.pos)}</div><div class="f"><label>Tanggal</label>${fmtD(i.date)}</div><div class="f"><label>Jatuh tempo</label>${fmtD(i.due)}</div></div>
-  <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial</th><th class="r">Jumlah</th></tr></thead><tbody>${i.lines.map(l => `<tr><td>${esc(item(l.item).name)}</td><td><a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</tbody></table></div>
-  <div class="tot"><div class="big"><span>Total</span><span>${rp(i.total)}</span></div><div><span class="mut">Dibayar</span><span>${rp(i.paid)}</span></div><div><span class="mut">Sisa piutang</span><span><b>${rp(i.total - i.paid)}</b></span></div></div>
-  ${pays.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Pembayaran</h3><table><tbody>${pays.map(p => `<tr><td>${esc(p.id)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+  return CP(esc(i.id), '', [['Invoice', 'invoices']]) + `<div class="bar2"><div class="acts">${i.state !== 'Paid' ? `<button class="btn g" data-act="inv-pay" ${canF ? '' : 'disabled title="Finance only"'}>Record payment</button>` : ''}</div><div class="status">${['Unpaid', 'Partial', 'Paid'].map(s => `<span class="${s === i.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  ${i.state !== 'Paid' && !canF ? '<div class="alert w">Payments are recorded by the Finance (AR) role.</div>' : ''}
+  <div class="card"><div class="docno">${esc(i.id)}</div><div class="fields"><div class="f"><label>Customer</label>${esc(cust(i.cust).name)}</div><div class="f"><label>Source</label>${i.so ? `<a href="#" data-open="so" data-id="${esc(i.so)}">${esc(i.so)}</a>` : esc(i.pos)}</div><div class="f"><label>Date</label>${fmtD(i.date)}</div><div class="f"><label>Due date</label>${fmtD(i.due)}</div></div>
+  <div class="scroll"><table><thead><tr><th>Product</th><th>Serial</th><th class="r">Amount</th></tr></thead><tbody>${i.lines.map(l => `<tr><td>${esc(item(l.item).name)}</td><td><a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tot"><div class="big"><span>Total</span><span>${rp(i.total)}</span></div><div><span class="mut">Paid</span><span>${rp(i.paid)}</span></div><div><span class="mut">Remaining balance</span><span><b>${rp(i.total - i.paid)}</b></span></div></div>
+  ${pays.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Payments</h3><table><tbody>${pays.map(p => `<tr><td>${esc(p.id)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
 };
 V.aging = () => {
-  const B = ['Belum jatuh tempo', '1–30 hari', '31–60 hari', '> 60 hari'];
+  const B = ['Not yet due', '1–30 days', '31–60 days', '> 60 days'];
   const rows = {};
-  D.invoices.filter(i => i.state !== 'Lunas').forEach(i => { const late = Math.floor((today() - new Date(i.due + 'T00:00:00')) / 864e5); const b = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3; rows[i.cust] = rows[i.cust] || [0, 0, 0, 0]; rows[i.cust][b] += i.total - i.paid; });
+  D.invoices.filter(i => i.state !== 'Paid').forEach(i => { const late = Math.floor((today() - new Date(i.due + 'T00:00:00')) / 864e5); const b = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3; rows[i.cust] = rows[i.cust] || [0, 0, 0, 0]; rows[i.cust][b] += i.total - i.paid; });
   const tot = [0, 0, 0, 0]; Object.values(rows).forEach(r => r.forEach((v, k) => tot[k] += v));
   return CP('AR Aging') + `<div class="grid g4" style="margin-bottom:14px">${B.map((b, k) => `<div class="card kpi ${k === 0 ? 'hi' : ''}"><div class="mut small">${b}</div><div class="n">${rp(tot[k])}</div></div>`).join('')}</div>
   <div class="card"><div class="scroll"><table><thead><tr><th>Customer</th>${B.map(b => `<th class="r">${b}</th>`).join('')}<th class="r">Total</th><th class="r">Limit</th></tr></thead><tbody>
-  ${Object.entries(rows).map(([c, r]) => `<tr><td>${esc(cust(c).name)}</td>${r.map(v => `<td class="r">${v ? rp(v) : '–'}</td>`).join('')}<td class="r"><b>${rp(r.reduce((a, b) => a + b, 0))}</b></td><td class="r">${cust(c).limit ? rp(cust(c).limit) : '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Tidak ada piutang terbuka.</td></tr>'}</tbody></table></div></div>`;
+  ${Object.entries(rows).map(([c, r]) => `<tr><td>${esc(cust(c).name)}</td>${r.map(v => `<td class="r">${v ? rp(v) : '–'}</td>`).join('')}<td class="r"><b>${rp(r.reduce((a, b) => a + b, 0))}</b></td><td class="r">${cust(c).limit ? rp(cust(c).limit) : '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No open receivables.</td></tr>'}</tbody></table></div></div>`;
 };
 
 /* ----- Reports ----- */
 V.stock = () => {
-  const types = ['Produksi', 'Gudang', 'Marketing'];
+  const types = ['Production', 'Warehouse', 'Marketing'];
   const rows = D.items.map(it => {
     const ss = D.serials.filter(s => s.item === it.id && s.loc !== 'CUST');
-    const c = {}; types.forEach(t => c[t] = ss.filter(s => loc(s.loc).type === t && s.status === 'Tersedia').length);
+    const c = {}; types.forEach(t => c[t] = ss.filter(s => loc(s.loc).type === t && s.status === 'Available').length);
     const res = ss.filter(s => s.status === 'Reserved').length;
-    const g = ss.filter(s => s.status !== 'Terjual').reduce((a, s) => a + s.berat, 0);
-    return {it, c, res, g, tot: ss.filter(s => s.status !== 'Terjual').length};
+    const g = ss.filter(s => s.status !== 'Sold').reduce((a, s) => a + s.berat, 0);
+    return {it, c, res, g, tot: ss.filter(s => s.status !== 'Sold').length};
   });
   const max = Math.max(1, ...rows.map(r => r.tot));
   const sum = t => rows.reduce((a, r) => a + r.c[t], 0);
-  return CP('Laporan Stok Produksi vs Marketing') + `
-  <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="mut small">Stok produksi (QC)</div><div class="n">${sum('Produksi')} pcs</div></div><div class="card kpi"><div class="mut small">Stok gudang barang jadi</div><div class="n">${sum('Gudang')} pcs</div></div><div class="card kpi hi"><div class="mut small">Stok marketing (toko, cabang, event)</div><div class="n">${sum('Marketing')} pcs</div></div><div class="card kpi"><div class="mut small">Direservasi untuk SO</div><div class="n">${rows.reduce((a, r) => a + r.res, 0)} pcs</div></div></div>
-  <div class="card"><p class="small mut" style="margin-top:0">Satu sumber data stok untuk tim produksi dan marketing, per serial FG. Batang: hitam = produksi + gudang, hijau = marketing, abu = reserved.</p><div class="scroll"><table><thead><tr><th>Produk</th><th>Kadar</th><th class="r">Produksi</th><th class="r">Gudang</th><th class="r">Marketing</th><th class="r">Reserved</th><th class="r">Total berat</th><th style="width:28%">Komposisi</th></tr></thead><tbody>
-  ${rows.map(r => `<tr><td><b>${esc(r.it.name)}</b><div class="avail">${esc(r.it.id)}</div></td><td>${esc(r.it.kadar)}</td><td class="r">${r.c.Produksi}</td><td class="r">${r.c.Gudang}</td><td class="r">${r.c.Marketing}</td><td class="r">${r.res}</td><td class="r">${gr(r.g)}</td><td><div style="display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--soft);width:${r.tot / max * 100}%"><i style="flex:${r.c.Produksi + r.c.Gudang};background:var(--ink)"></i><i style="flex:${r.c.Marketing};background:var(--mint2)"></i><i style="flex:${r.res};background:var(--mut)"></i></div></td></tr>`).join('')}</tbody></table></div></div>`;
+  return CP('Production vs Marketing Stock Report') + `
+  <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="mut small">Production stock (QC)</div><div class="n">${sum('Production')} pcs</div></div><div class="card kpi"><div class="mut small">Finished goods warehouse stock</div><div class="n">${sum('Warehouse')} pcs</div></div><div class="card kpi hi"><div class="mut small">Marketing stock (store, branches, events)</div><div class="n">${sum('Marketing')} pcs</div></div><div class="card kpi"><div class="mut small">Reserved for SOs</div><div class="n">${rows.reduce((a, r) => a + r.res, 0)} pcs</div></div></div>
+  <div class="card"><p class="small mut" style="margin-top:0">A single source of stock data for production and marketing, per FG serial. Bar: dark = production + warehouse, green = marketing, grey = reserved.</p><div class="scroll"><table><thead><tr><th>Product</th><th>Karat</th><th class="r">Production</th><th class="r">Warehouse</th><th class="r">Marketing</th><th class="r">Reserved</th><th class="r">Total weight</th><th style="width:28%">Composition</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td><b>${esc(r.it.name)}</b><div class="avail">${esc(r.it.id)}</div></td><td>${esc(r.it.kadar)}</td><td class="r">${r.c.Production}</td><td class="r">${r.c.Warehouse}</td><td class="r">${r.c.Marketing}</td><td class="r">${r.res}</td><td class="r">${gr(r.g)}</td><td><div style="display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--soft);width:${r.tot / max * 100}%"><i style="flex:${r.c.Production + r.c.Warehouse};background:var(--ink)"></i><i style="flex:${r.c.Marketing};background:var(--mint2)"></i><i style="flex:${r.res};background:var(--mut)"></i></div></td></tr>`).join('')}</tbody></table></div></div>`;
 };
 V.trace = () => {
   const q = (state.q || '').trim(); const s = q ? ser(q) : null;
   const evts = s ? D.logs.filter(l => l.serials.includes(s.id)).sort((a, b) => a.t - b.t) : [];
   const spk = s ? D.spks.find(x => x.id === s.spk) : null;
-  return CP('Telusur Serial FG') + `<div class="card" style="margin-bottom:14px"><form class="scan" id="trF"><input id="trq" placeholder="Scan atau ketik serial FG, misal ${esc(D.serials[3].id)}" value="${esc(q)}" aria-label="Serial FG"><button class="btn p">Telusuri</button></form>
-  <p class="small mut" style="margin:8px 0 0">Contoh serial: ${D.serials.filter((x, i) => i % 9 === 0).slice(0, 6).map(x => `<a href="#" data-trace="${esc(x.id)}">${esc(x.id)}</a>`).join(', ')}</p></div>
-  ${q && !s ? '<div class="alert b">Serial tidak ditemukan.</div>' : ''}
+  return CP('FG Serial Trace') + `<div class="card" style="margin-bottom:14px"><form class="scan" id="trF"><input id="trq" placeholder="Scan or type an FG serial, e.g. ${esc(D.serials[3].id)}" value="${esc(q)}" aria-label="Serial FG"><button class="btn p">Trace</button></form>
+  <p class="small mut" style="margin:8px 0 0">Sample serials: ${D.serials.filter((x, i) => i % 9 === 0).slice(0, 6).map(x => `<a href="#" data-trace="${esc(x.id)}">${esc(x.id)}</a>`).join(', ')}</p></div>
+  ${q && !s ? '<div class="alert b">Serial not found.</div>' : ''}
   ${s ? `<div class="grid g2"><div class="card"><div class="mut small">Serial FG</div><div class="docno">${esc(s.id)}</div><div class="fields" style="grid-template-columns:1fr">
-  <div class="f"><label>Produk</label>${esc(item(s.item).name)} (${esc(item(s.item).id)})</div><div class="f"><label>Kadar / berat</label>${esc(s.kadar)} · ${gr(s.berat)}</div>
-  <div class="f"><label>SPK asal</label><b>${esc(s.spk)}</b> ${spk ? `<span class="small mut">· dibuat ${fmtD(spk.created)} · ${esc(spk.status)}</span>` : ''}</div>
-  <div class="f"><label>Lokasi</label>${s.loc === 'CUST' ? 'Sudah di customer' : esc(loc(s.loc).name)}</div><div class="f"><label>Status</label>${tagState(s.status)} ${s.ref ? `<span class="small">${esc(s.ref)}</span>` : ''}</div></div></div>
-  <div class="card"><h3 style="font-size:16px;margin-bottom:8px">Histori</h3><ul class="tl"><li class="d">Diproduksi melalui ${esc(s.spk)} dan diterima dari QC</li>${evts.map(e => `<li class="d">${fmtT(e.t)} · ${esc(e.doc)}: ${esc(e.msg)}</li>`).join('')}</ul></div></div>` : ''}`;
+  <div class="f"><label>Product</label>${esc(item(s.item).name)} (${esc(item(s.item).id)})</div><div class="f"><label>Karat / weight</label>${esc(s.kadar)} · ${gr(s.berat)}</div>
+  <div class="f"><label>Source SPK</label><b>${esc(s.spk)}</b> ${spk ? `<span class="small mut">· created ${fmtD(spk.created)} · ${esc(spk.status)}</span>` : ''}</div>
+  <div class="f"><label>Location</label>${s.loc === 'CUST' ? 'Already with customer' : esc(loc(s.loc).name)}</div><div class="f"><label>Status</label>${tagState(s.status)} ${s.ref ? `<span class="small">${esc(s.ref)}</span>` : ''}</div></div></div>
+  <div class="card"><h3 style="font-size:16px;margin-bottom:8px">History</h3><ul class="tl"><li class="d">Produced via ${esc(s.spk)} and received from QC</li>${evts.map(e => `<li class="d">${fmtT(e.t)} · ${esc(e.doc)}: ${esc(e.msg)}</li>`).join('')}</ul></div></div>` : ''}`;
 };
 V.salesrep = () => {
   const days = [...Array(14)].map((_, k) => ds(addDays(today(), k - 13)));
@@ -846,26 +856,26 @@ V.salesrep = () => {
   const pos = days.map(d => D.invoices.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.total, 0));
   const max = Math.max(1, ...days.map((_, k) => so[k] + pos[k]));
   const byCust = {}; D.invoices.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.total);
-  return CP('Analisis Penjualan') + `<div class="card" style="margin-bottom:14px"><h3>Penjualan 14 hari terakhir</h3><p class="small mut" style="margin:4px 0 12px">Hitam = sales order, hijau = POS toko/cabang/event</p>
+  return CP('Sales Analysis') + `<div class="card" style="margin-bottom:14px"><h3>Sales in the last 14 days</h3><p class="small mut" style="margin:4px 0 12px">Dark = sales orders, gold = store/branch/event POS</p>
   ${days.map((d, k) => `<div class="bar"><span>${fmtD(d)}</span><span class="t" style="display:flex"><i style="width:${so[k] / max * 100}%;border-radius:0"></i><i class="m" style="width:${pos[k] / max * 100}%;border-radius:0"></i></span><span class="r">${rp(so[k] + pos[k])}</span></div>`).join('')}</div>
-  <div class="card"><h3 style="margin-bottom:8px">Penjualan per customer</h3><div class="scroll"><table><thead><tr><th>Customer</th><th>Tipe</th><th class="r">Total penjualan</th><th class="r">Piutang</th></tr></thead><tbody>${Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(cust(c).name)}</td><td>${esc(cust(c).tipe)}</td><td class="r">${rp(v)}</td><td class="r">${rp(arOpen(c))}</td></tr>`).join('')}</tbody></table></div></div>`;
+  <div class="card"><h3 style="margin-bottom:8px">Sales by customer</h3><div class="scroll"><table><thead><tr><th>Customer</th><th>Type</th><th class="r">Total sales</th><th class="r">Receivables</th></tr></thead><tbody>${Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(cust(c).name)}</td><td>${esc(cust(c).tipe)}</td><td class="r">${rp(v)}</td><td class="r">${rp(arOpen(c))}</td></tr>`).join('')}</tbody></table></div></div>`;
 };
 
 /* ----- Config ----- */
 V.customers = () => { const rows = flt(D.customers, c => c.id + c.name + c.tipe);
-  return CP('Customer', SR('Cari customer…') + `<button class="btn p" data-act="cust-new">+ Baru</button>`) + `<div class="card"><div class="scroll"><table><thead><tr><th>Kode</th><th>Nama</th><th>Tipe</th><th>Telepon</th><th class="r">Limit kredit</th><th class="r">Termin</th><th class="r">Piutang</th></tr></thead><tbody>
-  ${rows.map(c => `<tr><td>${esc(c.id)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.tipe)}</td><td>${esc(c.phone)}</td><td class="r">${c.limit ? rp(c.limit) : 'Tunai'}</td><td class="r">${c.termin ? c.termin + ' hari' : '–'}</td><td class="r">${rp(arOpen(c.id))}</td></tr>`).join('')}</tbody></table></div></div>`; };
+  return CP('Customer', SR('Search customers…') + `<button class="btn p" data-act="cust-new">+ New</button>`) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Phone</th><th class="r">Credit limit</th><th class="r">Terms</th><th class="r">Receivables</th></tr></thead><tbody>
+  ${rows.map(c => `<tr><td>${esc(c.id)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.tipe)}</td><td>${esc(c.phone)}</td><td class="r">${c.limit ? rp(c.limit) : 'Cash'}</td><td class="r">${c.termin ? c.termin + ' days' : '–'}</td><td class="r">${rp(arOpen(c.id))}</td></tr>`).join('')}</tbody></table></div></div>`; };
 V.products = () => { const rows = flt(D.items, i => i.id + i.name + i.cat + i.kadar);
-  return CP('Produk FG', SR('Cari produk…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Kode / barcode</th><th>Nama</th><th>Kategori</th><th>Family</th><th>Kadar</th><th class="r">Ongkos</th><th class="r">Serial tersedia</th></tr></thead><tbody>
-  ${rows.map(i => `<tr><td>${esc(i.id)}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.cat)}</td><td>${esc(i.fam)}</td><td>${esc(i.kadar)}</td><td class="r">${rp(i.ongkos)}</td><td class="r">${D.serials.filter(s => s.item === i.id && s.status === 'Tersedia').length}</td></tr>`).join('')}</tbody></table></div></div>`; };
-V.pricelist = () => CP('Pricelist harga per gram') + `<div class="card"><p class="small mut" style="margin-top:0">Ubah angka lalu klik di luar kolom; harga di seluruh quotation draft langsung mengikuti. Harga emas dalam data ini adalah contoh.</p><div class="scroll"><table><thead><tr><th>Kadar</th>${D.pricelists.map(p => `<th class="r">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+  return CP('FG Products', SR('Search products…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code / barcode</th><th>Name</th><th>Category</th><th>Family</th><th>Karat</th><th class="r">Making fee</th><th class="r">Available serials</th></tr></thead><tbody>
+  ${rows.map(i => `<tr><td>${esc(i.id)}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.cat)}</td><td>${esc(i.fam)}</td><td>${esc(i.kadar)}</td><td class="r">${rp(i.ongkos)}</td><td class="r">${D.serials.filter(s => s.item === i.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`; };
+V.pricelist = () => CP('Price per gram pricelist') + `<div class="card"><p class="small mut" style="margin-top:0">Change a value and click outside the field; prices in all draft quotations update immediately. Gold prices in this data are samples.</p><div class="scroll"><table><thead><tr><th>Karat</th>${D.pricelists.map(p => `<th class="r">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
 ${D.kadar.map(k => `<tr><td><b>${k}</b></td>${D.pricelists.map(p => `<td class="r"><input type="number" min="0" step="1000" data-plk="${p.id}|${k}" value="${p.g[k]}" style="width:140px;text-align:right" aria-label="${esc(p.name)} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
-V.rules = () => CP('Aturan Approval Sales Order') + `<div class="card" style="max-width:640px"><div class="fields" style="grid-template-columns:1fr">
-<div class="f"><label for="r1">Batas nilai tanpa approval</label><input id="r1" type="number" step="1000000" value="${D.rules.maxNoApproval}"></div>
-<div class="f"><label for="r2">Diskon maksimum tanpa approval (%)</label><input id="r2" type="number" step="0.5" value="${D.rules.maxDisc}"></div></div>
-<p class="small mut">SO yang melebihi salah satu batas, atau membuat piutang customer melewati limit kredit, otomatis masuk antrean approval supervisor.</p><button class="btn p" data-act="rules-save">Simpan aturan</button></div>`;
-V.locations = () => CP('Lokasi & Cabang') + `<div class="card"><div class="scroll"><table><thead><tr><th>Kode</th><th>Lokasi stok</th><th>Tipe</th><th>Cabang</th><th class="r">Serial tersedia</th></tr></thead><tbody>
-${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${l.type}</td><td>${esc(br(l.branch).name)}</td><td class="r">${D.serials.filter(s => s.loc === l.id && s.status === 'Tersedia').length}</td></tr>`).join('')}</tbody></table></div></div>`;
+V.rules = () => CP('Sales Order Approval Rules') + `<div class="card" style="max-width:640px"><div class="fields" style="grid-template-columns:1fr">
+<div class="f"><label for="r1">Maximum value without approval</label><input id="r1" type="number" step="1000000" value="${D.rules.maxNoApproval}"></div>
+<div class="f"><label for="r2">Maximum discount without approval (%)</label><input id="r2" type="number" step="0.5" value="${D.rules.maxDisc}"></div></div>
+<p class="small mut">SOs exceeding either limit, or pushing customer receivables over the credit limit, automatically enter the supervisor approval queue.</p><button class="btn p" data-act="rules-save">Save rules</button></div>`;
+V.locations = () => CP('Locations & Branches') + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Stock location</th><th>Type</th><th>Branch</th><th class="r">Available serials</th></tr></thead><tbody>
+${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${l.type}</td><td>${esc(br(l.branch).name)}</td><td class="r">${D.serials.filter(s => s.loc === l.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`;
 
 /* ================= render & events ================= */
 function render() {
@@ -881,26 +891,26 @@ function closeModal() { $('#modal').classList.remove('on'); }
 
 function curSO() { return state.draft || D.sos.find(s => s.id === state.id); }
 function persistDraft(so) {
-  if (so._new) { delete so._new; so.id = nextNo('so', 'SO'); D.sos.push(so); log(so.id, 'Quotation dibuat'); state.draft = null; state.id = so.id; }
+  if (so._new) { delete so._new; so.id = nextNo('so', 'SO'); D.sos.push(so); log(so.id, 'Quotation created'); state.draft = null; state.id = so.id; }
   return so;
 }
 
 function scanToCart(code) {
   const P = state.pos; code = code.trim(); if (!code) return;
   const s = ser(code); const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
-  if (!s) return toast(`Barcode ${code} tidak dikenal`, true);
-  if (P.cart.some(c => c.serial === s.id)) return toast('Item sudah ada di keranjang', true);
-  if (s.status !== 'Tersedia') return toast(`${s.id} berstatus ${s.status} (${s.ref})`, true);
-  if (s.loc !== l.id) return toast(`${s.id} ada di ${loc(s.loc).name}, bukan di etalase ini`, true);
+  if (!s) return toast(`Barcode ${code} not recognized`, true);
+  if (P.cart.some(c => c.serial === s.id)) return toast('Item is already in the cart', true);
+  if (s.status !== 'Available') return toast(`${s.id} has status ${s.status} (${s.ref})`, true);
+  if (s.loc !== l.id) return toast(`${s.id} is at ${loc(s.loc).name}, not at this display`, true);
   P.cart.push({serial: s.id, item: s.item, berat: s.berat, disc: 0}); render();
   const i = $('#scan'); if (i) i.focus();
 }
 
 function pickScan(d, code) {
   code = code.trim(); const l = d.lines.find(x => x.serial === code);
-  if (!l) return toast(`Serial ${code} tidak sesuai reservasi DO ini`, true);
-  if (l.ok) return toast('Serial sudah discan', true);
-  l.ok = true; log(d.id, `Serial ${code} terscan saat picking`, [code]); render(); const i = $('#pick'); if (i) i.focus();
+  if (!l) return toast(`Serial ${code} does not match this DO's reservation`, true);
+  if (l.ok) return toast('Serial already scanned', true);
+  l.ok = true; log(d.id, `Serial ${code} scanned during picking`, [code]); render(); const i = $('#pick'); if (i) i.focus();
 }
 
 document.addEventListener('click', e => {
@@ -922,83 +932,83 @@ document.addEventListener('click', e => {
   const a = d.act; if (!a) return;
   const so = curSO();
   if (a === 'add-line') {
-    const it = $('#addItem').value; const s = D.serials.find(x => x.item === it && x.status === 'Tersedia' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
+    const it = $('#addItem').value; const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
     so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc: 0} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc: 0, mto: true});
-    if (!s) toast('Stok tidak tersedia: baris otomatis ditandai MTO (produksi baru)');
+    if (!s) toast('Out of stock: line automatically marked as MTO (new production)');
     return render();
   }
-  if (a === 'so-save') { persistDraft(so); log(so.id, 'Disimpan'); toast('Tersimpan'); return render(); }
-  if (a === 'so-send') { so.state = 'Quotation Terkirim'; log(so.id, `Quotation dikirim ke ${cust(so.cust).name}`); toast('Quotation ditandai terkirim'); return render(); }
-  if (a === 'so-cancel') { so.state = 'Batal'; log(so.id, 'Dibatalkan'); return render(); }
-  if (a === 'so-done') { so.state = 'Selesai'; log(so.id, 'Order selesai: terkirim dan lunas'); return render(); }
+  if (a === 'so-save') { persistDraft(so); log(so.id, 'Saved'); toast('Saved'); return render(); }
+  if (a === 'so-send') { so.state = 'Quotation Sent'; log(so.id, `Quotation sent to ${cust(so.cust).name}`); toast('Quotation marked as sent'); return render(); }
+  if (a === 'so-cancel') { so.state = 'Cancelled'; log(so.id, 'Cancelled'); return render(); }
+  if (a === 'so-done') { so.state = 'Done'; log(so.id, 'Order completed: delivered and paid'); return render(); }
   if (a === 'so-confirm') {
     const iss = checkSO(so);
     if (iss.some(i => i.lvl === 'b')) return toast(iss.find(i => i.lvl === 'b').msg, true);
     persistDraft(so);
-    if (iss.some(i => i.appr)) { so.state = 'Menunggu Approval'; log(so.id, 'Dikirim untuk approval: ' + iss.filter(i => i.appr).map(i => i.msg).join(' ')); toast('Perlu approval supervisor: SO masuk antrean approval'); return render(); }
+    if (iss.some(i => i.appr)) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: ' + iss.filter(i => i.appr).map(i => i.msg).join(' ')); toast('Supervisor approval required: SO added to the approval queue'); return render(); }
     confirmSO(so); return render();
   }
   if (a === 'approve' || a === 'reject') {
-    if (state.role !== 'sup') return toast('Hanya Supervisor Sales yang dapat menyetujui', true);
+    if (state.role !== 'sup') return toast('Only the Sales Supervisor can approve', true);
     const s = D.sos.find(x => x.id === d.id);
-    if (a === 'approve') { s.approvedBy = role().name; log(s.id, 'Disetujui supervisor'); confirmSO(s); }
-    else { s.state = 'Ditolak'; log(s.id, 'Ditolak supervisor'); toast(`${s.id} ditolak`); }
+    if (a === 'approve') { s.approvedBy = role().name; log(s.id, 'Approved by supervisor'); confirmSO(s); }
+    else { s.state = 'Rejected'; log(s.id, 'Rejected by supervisor'); toast(`${s.id} rejected`); }
     return render();
   }
   if (a === 'do-validate') { validateDO(D.dos.find(x => x.id === state.id)); return render(); }
-  if ((a === 'mto-start' || a === 'mto-done') && state.role !== 'ppic') return toast('Hanya Production Planning yang memproses permintaan produksi', true);
-  if (a === 'mto-start') { const p = D.prs.find(x => x.id === d.id); p.state = 'Diproduksi'; p.spk = `SPK-${String(new Date().getFullYear()).slice(2)}${pad(new Date().getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`; D.spks.push({id: p.spk, item: p.item, qty: 1, status: 'Proses', created: ds(today())}); log(p.id, `SPK ${p.spk} diterbitkan PPIC`); log(p.so, `Produksi MTO berjalan dengan ${p.spk}`); toast(`${p.spk} diterbitkan`); return render(); }
+  if ((a === 'mto-start' || a === 'mto-done') && state.role !== 'ppic') return toast('Only Production Planning can process production requests', true);
+  if (a === 'mto-start') { const p = D.prs.find(x => x.id === d.id); p.state = 'In Production'; p.spk = `SPK-${String(new Date().getFullYear()).slice(2)}${pad(new Date().getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`; D.spks.push({id: p.spk, item: p.item, qty: 1, status: 'In Progress', created: ds(today())}); log(p.id, `SPK ${p.spk} issued by PPIC`); log(p.so, `MTO production running under ${p.spk}`); toast(`${p.spk} issued`); return render(); }
   if (a === 'mto-done') {
-    const p = D.prs.find(x => x.id === d.id), it = item(p.item); p.state = 'Selesai Produksi';
-    const sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Selesai';
+    const p = D.prs.find(x => x.id === d.id), it = item(p.item); p.state = 'Production Done';
+    const sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Done';
     const sid = `${it.id.replace('FG-', '')}-${pad(D.serials.length + 1)}`, w = +(p.berat * 1.02).toFixed(2);
     D.serials.push({id: sid, item: it.id, kadar: it.kadar, berat: w, spk: p.spk, loc: 'WFG', status: 'Reserved', ref: p.so}); p.serial = sid;
     const so2 = D.sos.find(x => x.id === p.so); const ln = so2.lines.find(l => l.mto && l.item === p.item && !l.serial); if (ln) { ln.serial = sid; ln.berat = w; ln.mto = false; ln.wasMto = true; }
-    log(p.id, `FG ${sid} (${gr(w)}) diterima dari QC, tertaut ke ${p.spk}`, [sid]); log(p.so, `FG MTO ${sid} siap; direservasi untuk order ini`, [sid]);
-    if (ln) makeDO(so2, [ln]); toast(`FG ${sid} diterima, DO dibuat`); return render();
+    log(p.id, `FG ${sid} (${gr(w)}) received from QC, linked to ${p.spk}`, [sid]); log(p.so, `MTO FG ${sid} ready; reserved for this order`, [sid]);
+    if (ln) makeDO(so2, [ln]); toast(`FG ${sid} received, DO created`); return render();
   }
   if (a === 'inv-pay') {
-    if (state.role !== 'fin') return toast('Hanya Finance yang mencatat pembayaran', true);
+    if (state.role !== 'fin') return toast('Only Finance can record payments', true);
     const i = D.invoices.find(x => x.id === state.id);
-    return modal(`<h3>Catat pembayaran ${esc(i.id)}</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pa">Jumlah</label><input id="pa" type="number" value="${Math.round(i.total - i.paid)}"></div><div class="f"><label for="pm">Metode</label><select id="pm"><option>Transfer</option><option>Tunai</option><option>Giro</option></select></div></div><div class="acts"><button class="btn g" data-act="inv-pay-ok">Simpan</button><button class="btn" data-close="1">Batal</button></div>`);
+    return modal(`<h3>Record payment ${esc(i.id)}</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pa">Amount</label><input id="pa" type="number" value="${Math.round(i.total - i.paid)}"></div><div class="f"><label for="pm">Method</label><select id="pm"><option>Transfer</option><option>Cash</option><option>Giro</option></select></div></div><div class="acts"><button class="btn g" data-act="inv-pay-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
   }
   if (a === 'inv-pay-ok') { payInvoice(D.invoices.find(x => x.id === state.id), $('#pa').value, $('#pm').value); closeModal(); return render(); }
   if (a === 'pos-open') {
-    const b = $('#pb').value; let s = D.sessions.find(x => x.state === 'Buka' && x.branch === b);
-    if (!s) { s = {id: nextNo('ses', `SES-${b}`), branch: b, user: role().name, opened: Date.now(), start: +$('#pc').value || 0, sales: 0, cash: 0, state: 'Buka'}; D.sessions.push(s); log(s.id, `Sesi kasir dibuka di ${br(b).name}`); }
-    state.pos = {branch: b, cart: [], cust: 'C001', method: 'Tunai'}; render(); const i = $('#scan'); if (i) i.focus(); return;
+    const b = $('#pb').value; let s = D.sessions.find(x => x.state === 'Open' && x.branch === b);
+    if (!s) { s = {id: nextNo('ses', `SES-${b}`), branch: b, user: role().name, opened: Date.now(), start: +$('#pc').value || 0, sales: 0, cash: 0, state: 'Open'}; D.sessions.push(s); log(s.id, `Cashier session opened at ${br(b).name}`); }
+    state.pos = {branch: b, cart: [], cust: 'C001', method: 'Cash'}; render(); const i = $('#scan'); if (i) i.focus(); return;
   }
   if (a === 'pos-pay') {
-    const P = state.pos; const s = D.sessions.find(x => x.state === 'Buka' && x.branch === P.branch);
-    if (P.method === 'Kredit' && !cust(P.cust).limit) return toast('Customer ini tidak memiliki limit kredit', true);
+    const P = state.pos; const s = D.sessions.find(x => x.state === 'Open' && x.branch === P.branch);
+    if (P.method === 'Credit' && !cust(P.cust).limit) return toast('This customer has no credit limit', true);
     const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
-    const p = posCheckout({branch: P.branch, loc: l.id, cust: P.cust, lines: P.cart, method: P.method === 'EDC / Kartu' ? 'EDC' : P.method, sessionId: s.id});
+    const p = posCheckout({branch: P.branch, loc: l.id, cust: P.cust, lines: P.cart, method: P.method === 'EDC / Card' ? 'EDC' : P.method, sessionId: s.id});
     P.cart = []; render();
-    return modal(`<h3>Pembayaran berhasil</h3><p><b>${esc(p.id)}</b> · ${esc(br(p.branch).name)}<br>${fmtT(p.t)} · ${esc(p.method)}</p><table><tbody>${p.lines.map(l => `<tr><td>${esc(item(l.item).name)}<div class="avail">${esc(l.serial)} · ${gr(l.berat)}</div></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>${rp(p.total)}</b></td></tr></tbody></table><p class="small mut">Stok etalase, data penjualan, dan AR sudah terbarui secara realtime.</p><button class="btn p" data-close="1">Transaksi baru</button>`);
+    return modal(`<h3>Payment successful</h3><p><b>${esc(p.id)}</b> · ${esc(br(p.branch).name)}<br>${fmtT(p.t)} · ${esc(p.method)}</p><table><tbody>${p.lines.map(l => `<tr><td>${esc(item(l.item).name)}<div class="avail">${esc(l.serial)} · ${gr(l.berat)}</div></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>${rp(p.total)}</b></td></tr></tbody></table><p class="small mut">Display stock, sales data and AR have been updated in real time.</p><button class="btn p" data-close="1">New transaction</button>`);
   }
   if (a === 'pos-close') {
-    const P = state.pos; const s = D.sessions.find(x => x.state === 'Buka' && x.branch === P.branch);
-    return modal(`<h3>Tutup sesi ${esc(s.id)}</h3><p class="small">Kas awal ${rp(s.start)} + penjualan tunai ${rp(s.cash)} = <b>${rp(s.start + s.cash)}</b><br>Total penjualan sesi (semua metode): ${rp(s.sales)}</p><div class="f"><label for="cc">Kas dihitung</label><input id="cc" type="number" value="${s.start + s.cash}"></div><div class="acts" style="margin-top:12px"><button class="btn g" data-act="pos-close-ok">Tutup sesi</button><button class="btn" data-close="1">Batal</button></div>`);
+    const P = state.pos; const s = D.sessions.find(x => x.state === 'Open' && x.branch === P.branch);
+    return modal(`<h3>Close session ${esc(s.id)}</h3><p class="small">Opening cash ${rp(s.start)} + cash sales ${rp(s.cash)} = <b>${rp(s.start + s.cash)}</b><br>Total session sales (all methods): ${rp(s.sales)}</p><div class="f"><label for="cc">Counted cash</label><input id="cc" type="number" value="${s.start + s.cash}"></div><div class="acts" style="margin-top:12px"><button class="btn g" data-act="pos-close-ok">Close session</button><button class="btn" data-close="1">Cancel</button></div>`);
   }
   if (a === 'pos-close-ok') {
-    const P = state.pos; const s = D.sessions.find(x => x.state === 'Buka' && x.branch === P.branch);
-    s.counted = +$('#cc').value || 0; s.closed = Date.now(); s.state = 'Tutup'; log(s.id, `Sesi ditutup; selisih kas ${rp(s.counted - s.start - s.cash)}`);
-    state.pos = null; closeModal(); toast('Sesi kasir ditutup'); return go('sessions');
+    const P = state.pos; const s = D.sessions.find(x => x.state === 'Open' && x.branch === P.branch);
+    s.counted = +$('#cc').value || 0; s.closed = Date.now(); s.state = 'Closed'; log(s.id, `Session closed; cash difference ${rp(s.counted - s.start - s.cash)}`);
+    state.pos = null; closeModal(); toast('Cashier session closed'); return go('sessions');
   }
-  if (a === 'cust-new') return modal(`<h3>Customer baru</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Nama</label><input id="cn"></div><div class="f"><label for="ct">Tipe</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="cp">Telepon</label><input id="cp"></div><div class="f"><label for="cl">Limit kredit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Termin (hari)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Simpan</button><button class="btn" data-close="1">Batal</button></div>`);
-  if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Nama wajib diisi', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer tersimpan'); return render(); }
-  if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; toast('Aturan approval disimpan'); return render(); }
+  if (a === 'cust-new') return modal(`<h3>New customer</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Name</label><input id="cn"></div><div class="f"><label for="ct">Type</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="cp">Phone</label><input id="cp"></div><div class="f"><label for="cl">Credit limit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Payment terms (days)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
+  if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer saved'); return render(); }
+  if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; toast('Approval rules saved'); return render(); }
 });
 
 document.addEventListener('change', e => {
   const t = e.target, so = state.view === 'so' ? curSO() : null;
-  if (t.id === 'role') { state.role = t.value; toast('Peran: ' + role().name); return render(); }
+  if (t.id === 'role') { state.role = t.value; toast('Role: ' + role().name); return render(); }
   if (t.id === 'pcu') { state.pos.cust = t.value; return render(); }
-  if (t.dataset.plk) { const [p, k] = t.dataset.plk.split('|'); D.pricelists.find(x => x.id === p).g[k] = +t.value || 0; toast('Harga diperbarui'); return save(); }
+  if (t.dataset.plk) { const [p, k] = t.dataset.plk.split('|'); D.pricelists.find(x => x.id === p).g[k] = +t.value || 0; toast('Price updated'); return save(); }
   if (!so) return;
   if (t.dataset.li != null) {
     const l = so.lines[+t.dataset.li], k = t.dataset.k;
-    if (k === 'item') { l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Tersedia' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; l.mto = false; } else { l.serial = ''; l.mto = true; l.berat = item(t.value).bw; } }
+    if (k === 'item') { l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Available' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; l.mto = false; } else { l.serial = ''; l.mto = true; l.berat = item(t.value).bw; } }
     else if (k === 'serial') { if (t.value === '__mto') { l.serial = ''; l.mto = true; l.berat = item(l.item).bw; } else { l.serial = t.value; l.berat = ser(t.value).berat; l.mto = false; } }
     else l[k] = +t.value || 0;
     return render();
@@ -1015,13 +1025,13 @@ document.addEventListener('submit', e => {
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); state.pos = null; state.draft = null; toast('Data contoh dikembalikan'); go('dashboard'); });
+$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
 function startSession(r) {
   state.role = r.id; state.pos = null; state.draft = null;
-  try { sessionStorage.setItem(SKEY, r.id); } catch (e) {}
+  try { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); ($('#remember').checked ? localStorage : sessionStorage).setItem(SKEY, r.id); } catch (e) {}
   document.body.classList.remove('out'); $('#uname').textContent = r.name;
   const home = {ppic: 'mto', gudang: 'stock', fin: 'invoices', sup: 'approvals'}[r.id] || 'dashboard';
   go(location.hash && state.view !== 'dashboard' ? state.view : home, state.id);
@@ -1032,12 +1042,13 @@ $('#loginF').addEventListener('submit', e => {
   if (!r) { $('#lerr').textContent = 'Incorrect username or password.'; return; }
   $('#lerr').textContent = ''; $('#lp').value = ''; startSession(r);
 });
-$('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
+$('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
 D = load();
 if (!D || !D.serials) { D = seed(); seedHistory(); }
 const h = location.hash.slice(1);
 if (h) { const base = h.split('-')[0]; if (VIEWS_OK.has(h)) state.view = h; else if (['so', 'do', 'inv'].includes(base)) { const id = h.slice(base.length + 1); const coll = base === 'so' ? D.sos : base === 'do' ? D.dos : D.invoices; const f = coll.find(x => x.id.replace(/[^A-Za-z0-9]/g, '-') === id); if (f) { state.view = base; state.id = f.id; } } }
-let saved = null; try { saved = sessionStorage.getItem(SKEY); } catch (e) {}
+let saved = null; try { saved = sessionStorage.getItem(SKEY) || localStorage.getItem(SKEY); } catch (e) {}
+$('#forgot').addEventListener('click', e => { e.preventDefault(); toast('Please contact your system administrator to reset your password.'); });
 const sr = ROLES.find(r => r.id === saved);
 if (sr) { state.role = sr.id; document.body.classList.remove('out'); $('#uname').textContent = sr.name; render(); } else { $('#lu').focus(); }
 }
