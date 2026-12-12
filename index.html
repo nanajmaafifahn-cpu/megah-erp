@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Megah ERP – Sales Order Management</title>
+<meta name="claude:search" content="Prototipe aplikasi ERP modul Sales Order Management untuk perusahaan perhiasan emas dan perak, dengan data contoh. Pengguna membuat quotation dan sales order, mengecek stok realtime, menyetujui pesanan, mereservasi stok, meneruskan pesanan MTO ke produksi, memproses delivery order dengan scan serial, membuat invoice dan mencatat pembayaran, serta berjualan lewat kasir POS. Tampilannya mirip aplikasi ERP bisnis seperti SAP atau Odoo, dengan menu atas, daftar dokumen, form dengan statusbar, dashboard penjualan, dan laporan stok.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#0d0f0e);--card:light-dark(#fff,#171a19);--ink:light-dark(#111,#eceeed);--mut:light-dark(#5f6361,#a3a8a6);--line:light-dark(#e2e3e0,#2a2e2c);--mint:#b8f5d0;--mint2:light-dark(#0f7a45,#7fe0a8);--top:#0b0b0b;--warn:light-dark(#a35a00,#ffb65c);--bad:light-dark(#b42318,#ff8a80);--soft:light-dark(#f7f7f5,#1d201f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--mint2);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="out">
+<style>
+#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#login .l{background:var(--top);color:#fff;padding:48px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+#login .l h1{font-size:44px;line-height:1.05;max-width:12ch}
+#login .l p{color:#cfd3d1;max-width:46ch}
+#login .l ul{padding-left:18px;color:#e6e8e7;margin:0}
+#login .lr{display:grid;place-items:center;padding:32px 20px;background:var(--bg)}
+#login form{width:min(380px,100%);display:grid;gap:12px}
+#login label{font-weight:600;font-size:14px}
+#login input{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;font-size:16px;width:100%}
+#login .btn{min-height:48px;font-size:16px}
+.demo{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;font-size:13px}
+.demo button{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-bottom:1px dashed var(--line);padding:8px 2px;text-align:left;min-height:40px;font-size:13px}
+.demo button:last-child{border-bottom:0}
+.lerr{color:var(--bad);font-size:14px;min-height:1.2em}
+body.out header,body.out .sub,body.out main,body.out footer{display:none}
+body:not(.out) #login{display:none}
+@media(max-width:760px){#login{grid-template-columns:1fr}#login .l{padding:28px 20px}#login .l h1{font-size:32px}}
+</style>
+<section id="login">
+  <div class="l">
+    <div class="brand" style="font-size:20px"><i></i>Megah ERP</div>
+    <div><h1>Sales Order Management PT Megah Abadi</h1><p style="margin-top:14px">Satu sistem untuk pesanan customer dan reseller, penjualan di Toko Pusat, cabang, dan event, pengiriman, hingga invoice dan AR realtime.</p></div>
+    <ul><li>Quotation, approval, dan reservasi stok</li><li>Kasir POS dengan scan barcode</li><li>Telusur FG ke histori SPK</li><li>Laporan stok produksi vs marketing</li></ul>
+  </div>
+  <div class="lr">
+    <form id="loginF" autocomplete="off">
+      <h2 style="font-size:28px">Masuk</h2>
+      <p class="mut small" style="margin:0">Gunakan salah satu akun demo di bawah.</p>
+      <label for="lu">Username</label><input id="lu" autocapitalize="none">
+      <label for="lp">Password</label><input id="lp" type="password">
+      <div class="lerr" id="lerr" role="alert"></div>
+      <button class="btn p">Masuk</button>
+      <div class="demo" id="demo"></div>
+      <p class="mut small" style="margin:0">Prototipe tugas besar ERP · akun dan data adalah contoh.</p>
+    </form>
+  </div>
+</section>
+
+<style>
+header{background:var(--top);color:#fff;display:flex;align-items:center;gap:6px;padding:0 12px;min-height:52px;position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.brand{font:700 18px 'Space Grotesk',sans-serif;display:flex;align-items:center;gap:8px;margin-right:10px;white-space:nowrap}
+.brand i{width:22px;height:22px;border-radius:6px;background:var(--mint);display:inline-block}
+nav{display:flex;gap:2px;flex-wrap:wrap;flex:1}
+nav button{background:none;border:0;color:#d8dbd9;padding:14px 10px;font-size:14px;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-bottom-color:var(--mint)}
+nav button:hover{color:#fff}
+.who{display:flex;gap:8px;align-items:center;font-size:13px;color:#cfd3d1}
+.who select{background:#1c1f1e;border:1px solid #333;color:#fff;border-radius:8px;padding:7px 8px;font-size:14px}
+@media(max-width:760px){header{position:static}nav{flex-wrap:nowrap;overflow-x:auto;order:3;flex-basis:100%}nav button{flex:none;padding:10px}.who{margin-left:auto}.who span{display:none}}
+.sub{background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px 12px;flex-wrap:wrap}
+.sub button{background:none;border:0;padding:8px 10px;border-radius:8px;color:var(--mut);font-size:14px}
+.sub button.on{background:var(--soft);color:var(--ink);font-weight:600}
+</style>
+<header>
+  <div class="brand"><i></i>Megah ERP</div>
+  <nav id="nav"></nav>
+  <div class="who"><span id="uname"></span><button id="logout" style="background:#1c1f1e;border:1px solid #333;color:#fff;border-radius:8px;padding:7px 12px;font-size:14px">Keluar</button></div>
+</header>
+<div class="sub" id="sub"></div>
+
+<style>
+main{max-width:1320px;margin:0 auto;padding:16px}
+.cp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.crumb{font:600 20px 'Space Grotesk',sans-serif;flex:1}
+.crumb a{color:var(--mut);text-decoration:none;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:9px;font-weight:600;font-size:14px;min-height:40px}
+.btn.p{background:var(--top);color:#fff;border-color:var(--top)}
+:root[data-theme=dark] .btn.p{background:var(--mint);color:#0b0b0b;border-color:var(--mint)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.p{background:var(--mint);color:#0b0b0b;border-color:var(--mint)}}
+.btn.g{background:var(--mint);color:#0b0b0b;border-color:var(--mint)}
+.btn.d{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.search{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 12px;font-size:16px;width:260px;max-width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mut);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:13px}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.r{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.tag.ok{background:color-mix(in srgb,var(--mint) 55%,transparent);border-color:transparent;color:light-dark(#0b3d23,#d9ffe8)}
+.tag.w{background:color-mix(in srgb,#ffb65c 30%,transparent);border-color:transparent}
+.tag.b{background:color-mix(in srgb,#ff8a80 30%,transparent);border-color:transparent}
+.tag.i{background:color-mix(in srgb,#8ab4ff 28%,transparent);border-color:transparent}
+.mut{color:var(--mut)}.small{font-size:13px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.kpi .n{font:700 28px 'Space Grotesk',sans-serif;margin-top:4px}
+.kpi.hi{background:var(--mint);color:#0b0b0b;border-color:var(--mint)}
+.kpi.hi .mut{color:#1f3a2b}
+.bar{display:grid;grid-template-columns:130px 1fr 110px;gap:10px;align-items:center;font-size:14px;padding:5px 0}
+.bar .t{height:14px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--ink);border-radius:4px}
+.bar .t i.m{background:var(--mint2)}
+@media(max-width:600px){.bar{grid-template-columns:90px 1fr 84px}table{font-size:13px}}
+</style>
+<main id="app"><p class="mut">Memuat aplikasi…</p></main>
+
+<style>
+.status{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.status span{padding:8px 14px;font-size:13px;color:var(--mut);border-right:1px solid var(--line)}
+.status span:last-child{border-right:0}
+.status span.on{background:var(--top);color:#fff;font-weight:600}
+.bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.smart{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:10px}
+.smart button{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 12px;text-align:left;min-height:44px;font-size:13px}
+.smart b{display:block;font-size:16px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 28px;margin:14px 0}
+.f{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line)}
+.f label{font-weight:600;font-size:13px}
+.f input,.f select,td input,td select,.inp{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 9px;font-size:16px;width:100%}
+td input,td select{font-size:14px;padding:6px 7px}
+td select[data-k=serial]{min-width:190px}td select[data-k=item]{min-width:170px}
+.docno{font:700 30px 'Space Grotesk',sans-serif;margin:4px 0 2px}
+.alert{border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;border:1px solid var(--line)}
+.alert.w{background:color-mix(in srgb,#ffb65c 18%,var(--card))}
+.alert.b{background:color-mix(in srgb,#ff8a80 18%,var(--card))}
+.alert.ok{background:color-mix(in srgb,var(--mint) 35%,var(--card))}
+.tl{list-style:none;padding:0;margin:0}
+.tl li{display:grid;grid-template-columns:18px 1fr;gap:8px;padding:6px 0;font-size:13px}
+.tl li::before{content:"";width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--line)}
+.tl li.d::before{background:var(--mint2)}
+.chat{font-size:13px}
+.chat div{padding:7px 0;border-bottom:1px solid var(--line)}
+.tot{display:grid;justify-content:end;gap:4px;margin-top:10px;font-size:14px}
+.tot div{display:grid;grid-template-columns:160px 150px;text-align:right}
+.tot .big{font:700 20px 'Space Grotesk',sans-serif}
+.avail{font-size:12px;color:var(--mut)}
+.x{background:none;border:0;color:var(--bad);font-size:18px;padding:4px 8px}
+</style>
+
+<style>
+.pos{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+@media(max-width:860px){.pos{grid-template-columns:1fr}}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.prod{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;text-align:left;min-height:110px}
+.prod .pic{height:44px;border-radius:8px;margin-bottom:8px;display:grid;place-items:center;font:700 13px 'Space Grotesk';background:var(--soft)}
+.prod b{display:block;font-size:13px;line-height:1.3}
+.prod span{font-size:12px;color:var(--mut)}
+.cart{display:flex;flex-direction:column;gap:10px}
+.scan{display:flex;gap:8px}
+.scan input{flex:1;border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--card)}
+.pay{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.pay button{min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.pay button.on{background:var(--top);color:#fff}
+</style>
+
+<style>
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal.on{display:flex}
+.modal .box{background:var(--card);border-radius:16px;padding:20px;width:min(520px,100%);max-height:90vh;overflow:auto}
+.modal h3{margin-bottom:12px;font-size:20px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--top);color:#fff;padding:11px 16px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:90vw}
+#toast.on{display:block}
+#toast.err{background:#b42318}
+footer{max-width:1320px;margin:0 auto;padding:6px 16px 30px;font-size:12px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+footer button{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--mut)}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
+<div id="toast" role="status"></div>
+<footer><span>Prototipe tugas besar ERP · semua data adalah data contoh (dummy) dan tersimpan hanya di browser ini.</span><button id="reset">Reset data contoh</button></footer>
+
+<script>
+{
+/* ================= utilities ================= */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp = n => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
+const gr = n => (+n || 0).toLocaleString('id-ID', {maximumFractionDigits: 2}) + ' g';
+const pad = (n, l = 4) => String(n).padStart(l, '0');
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const ds = d => { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`; };
+const fmtD = d => new Date(d).toLocaleDateString('id-ID', {day: '2-digit', month: 'short', year: 'numeric'});
+const fmtT = d => new Date(d).toLocaleString('id-ID', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 3200); };
+
+/* ================= master & seed data ================= */
+const ROLES = [
+  {id: 'sales', name: 'Rina – Sales HO', branch: 'HO', u: 'sales', pw: 'sales123'},
+  {id: 'sup', name: 'Budi – Supervisor Sales', branch: 'HO', u: 'supervisor', pw: 'super123'},
+  {id: 'kasir', name: 'Dewi – Kasir Toko Pusat', branch: 'TP', u: 'kasir', pw: 'kasir123'},
+  {id: 'gudang', name: 'Agus – Gudang Barang Jadi', branch: 'HO', u: 'gudang', pw: 'gudang123'},
+  {id: 'fin', name: 'Sari – Finance (AR)', branch: 'HO', u: 'finance', pw: 'finance123'},
+];
+const KEY = 'megah-erp-som-v1';
+
+function seed() {
+  const D = {seq: {}, logs: []};
+  D.branches = [
+    {id: 'HO', name: 'Head Office'}, {id: 'TP', name: 'Toko Pusat'},
+    {id: 'CB', name: 'Cabang Bandung'}, {id: 'CS', name: 'Cabang Surabaya'}, {id: 'EV', name: 'Event Pameran'}];
+  D.locations = [
+    {id: 'PRD', name: 'Pabrik / QC Barang Jadi', type: 'Produksi', branch: 'HO'},
+    {id: 'WFG', name: 'Gudang Barang Jadi', type: 'Gudang', branch: 'HO'},
+    {id: 'L-TP', name: 'Etalase Toko Pusat', type: 'Marketing', branch: 'TP'},
+    {id: 'L-CB', name: 'Etalase Cabang Bandung', type: 'Marketing', branch: 'CB'},
+    {id: 'L-CS', name: 'Etalase Cabang Surabaya', type: 'Marketing', branch: 'CS'},
+    {id: 'L-EV', name: 'Stok Event Pameran', type: 'Marketing', branch: 'EV'}];
+  D.kadar = ['24K', '22K', '18K', '17K', 'Perak 925'];
+  D.pricelists = [
+    {id: 'RET', name: 'Harga Retail', tipe: 'Retail', g: {'24K': 1450000, '22K': 1330000, '18K': 1090000, '17K': 1030000, 'Perak 925': 21000}},
+    {id: 'RES', name: 'Harga Reseller', tipe: 'Reseller', g: {'24K': 1395000, '22K': 1280000, '18K': 1045000, '17K': 985000, 'Perak 925': 18500}}];
+  D.rules = {maxNoApproval: 50000000, maxDisc: 5, creditBlock: true};
+  D.customers = [
+    {id: 'C001', name: 'Umum (Walk-in)', tipe: 'Retail', phone: '-', limit: 0, termin: 0, branch: 'TP'},
+    {id: 'C002', name: 'Toko Mas Sinar Jaya', tipe: 'Reseller', phone: '0812-2233-4410', limit: 250000000, termin: 30, branch: 'HO'},
+    {id: 'C003', name: 'CV Permata Indah', tipe: 'Reseller', phone: '0813-5566-1020', limit: 150000000, termin: 30, branch: 'HO'},
+    {id: 'C004', name: 'Toko Emas Cahaya Baru', tipe: 'Reseller', phone: '0817-4400-9921', limit: 80000000, termin: 14, branch: 'CB'},
+    {id: 'C005', name: 'Ibu Lestari Wulandari', tipe: 'Retail', phone: '0821-7788-3301', limit: 20000000, termin: 7, branch: 'TP'},
+    {id: 'C006', name: 'Bapak Hendra Gunawan', tipe: 'Retail', phone: '0856-1122-8890', limit: 0, termin: 0, branch: 'CS'}];
+  D.items = [
+    {id: 'FG-CC18-01', name: 'Cincin Solitaire', cat: 'Cincin', fam: 'Solitaire', kadar: '18K', ongkos: 450000, bw: 3.2},
+    {id: 'FG-CC22-02', name: 'Cincin Polos Klasik', cat: 'Cincin', fam: 'Polos', kadar: '22K', ongkos: 250000, bw: 4.1},
+    {id: 'FG-KL17-01', name: 'Kalung Rantai Italy', cat: 'Kalung', fam: 'Rantai', kadar: '17K', ongkos: 600000, bw: 8.5},
+    {id: 'FG-KL24-02', name: 'Kalung Liontin Hati', cat: 'Kalung', fam: 'Liontin', kadar: '24K', ongkos: 750000, bw: 6.0},
+    {id: 'FG-GL18-01', name: 'Gelang Bangle Ukir', cat: 'Gelang', fam: 'Bangle', kadar: '18K', ongkos: 900000, bw: 12.4},
+    {id: 'FG-GL17-02', name: 'Gelang Rantai Nori', cat: 'Gelang', fam: 'Rantai', kadar: '17K', ongkos: 500000, bw: 7.3},
+    {id: 'FG-AT18-01', name: 'Anting Tusuk Batu', cat: 'Anting', fam: 'Batu', kadar: '18K', ongkos: 380000, bw: 2.1},
+    {id: 'FG-LT22-01', name: 'Liontin Inisial', cat: 'Liontin', fam: 'Inisial', kadar: '22K', ongkos: 300000, bw: 2.6},
+    {id: 'FG-CP92-01', name: 'Cincin Perak Batu', cat: 'Cincin', fam: 'Batu', kadar: 'Perak 925', ongkos: 85000, bw: 5.0},
+    {id: 'FG-GP92-02', name: 'Gelang Perak Rantai', cat: 'Gelang', fam: 'Rantai', kadar: 'Perak 925', ongkos: 95000, bw: 11.0}];
+  // serials with SPK link
+  D.spks = []; D.serials = [];
+  const locs = ['WFG', 'WFG', 'L-TP', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'];
+  let spkN = 1;
+  D.items.forEach((it, ii) => {
+    const spk = {id: `SPK-2611-${pad(spkN++, 3)}`, item: it.id, qty: 6, status: 'Selesai', created: ds(addDays(today(), -40 + ii))};
+    const spk2 = {id: `SPK-2612-${pad(spkN++, 3)}`, item: it.id, qty: 4, status: 'Selesai', created: ds(addDays(today(), -12 + ii % 5))};
+    D.spks.push(spk, spk2);
+    for (let k = 0; k < 8; k++) {
+      const w = +(it.bw * (0.93 + ((ii * 7 + k * 13) % 15) / 100)).toFixed(2);
+      D.serials.push({id: `${it.id.replace('FG-', '')}-${pad(ii * 10 + k + 1)}`, item: it.id, kadar: it.kadar, berat: w,
+        spk: k < 5 ? spk.id : spk2.id, loc: locs[(k + ii) % locs.length], status: 'Tersedia', ref: ''});
+    }
+  });
+  D.sos = []; D.dos = []; D.invoices = []; D.payments = []; D.prs = []; D.sessions = []; D.posOrders = [];
+  return D;
+}
+
+let D;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
+function load() { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {} return null; }
+
+const nextNo = (p, prefix) => { D.seq[p] = (D.seq[p] || 0) + 1; return `${prefix}/${new Date().getFullYear()}/${pad(D.seq[p], 4)}`; };
+const role = () => ROLES.find(r => r.id === state.role);
+const log = (doc, msg, serials) => D.logs.push({t: Date.now(), doc, msg, user: role().name, serials: serials || []});
+const cust = id => D.customers.find(c => c.id === id) || {};
+const item = id => D.items.find(i => i.id === id) || {};
+const ser = id => D.serials.find(s => s.id === id);
+const loc = id => D.locations.find(l => l.id === id) || {};
+const br = id => D.branches.find(b => b.id === id) || {};
+const plFor = c => D.pricelists.find(p => p.tipe === (cust(c).tipe || 'Retail')) || D.pricelists[0];
+const pricePerGram = (plId, kadar) => (D.pricelists.find(p => p.id === plId) || D.pricelists[0]).g[kadar] || 0;
+const lineCalc = (l, plId) => { const it = item(l.item); const base = (+l.berat || 0) * pricePerGram(plId, it.kadar) + (+it.ongkos || 0) * (+l.qty || 1); return {base, sub: base * (1 - (+l.disc || 0) / 100)}; };
+const soTotal = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
+const arOpen = cid => D.invoices.filter(i => i.cust === cid && i.state !== 'Lunas').reduce((a, i) => a + i.total - i.paid, 0);
+const availBy = itemId => { const m = {}; D.serials.filter(s => s.item === itemId && s.status === 'Tersedia').forEach(s => m[s.loc] = (m[s.loc] || 0) + 1); return m; };
+
+/* ---------- historical demo transactions so dashboard is alive ---------- */
+function seedHistory() {
+  const saved = state.role; state.role = 'sales';
+  const used = new Set();
+  const pick = (itemId, locs) => { const f = D.serials.find(s => s.item === itemId && s.status === 'Tersedia' && locs.includes(s.loc) && !used.has(s.id)); if (f) used.add(f.id); return f; };
+  const mkSO = (c, b, days, lines, opts = {}) => {
+    const so = {id: nextNo('so', 'SO'), cust: c, branch: b, pl: plFor(c).id, date: ds(addDays(today(), -days)), user: ROLES[0].name, state: 'Draft', lines: [], approvedBy: '', note: ''};
+    lines.forEach(([it, disc]) => { const s = pick(it, ['WFG', 'L-TP', 'L-CB', 'L-CS']); if (s) so.lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: disc || 0}); });
+    D.sos.push(so); log(so.id, 'Sales order dibuat');
+    if (opts.state === 'Draft') return so;
+    if (opts.state === 'Menunggu Approval') { so.state = 'Menunggu Approval'; log(so.id, 'Dikirim untuk approval: total melebihi batas'); return so; }
+    confirmSO(so, true);
+    if (opts.deliver) { const dd = D.dos.find(d => d.so === so.id); if (dd) { dd.lines.forEach(l => l.ok = true); validateDO(dd, true); } }
+    if (opts.pay) { const inv = D.invoices.find(i => i.so === so.id); if (inv) payInvoice(inv, inv.total, 'Transfer', true); }
+    return so;
+  };
+  mkSO('C002', 'HO', 24, [['FG-KL17-01'], ['FG-GL18-01', 2]], {deliver: true, pay: true});
+  mkSO('C003', 'HO', 18, [['FG-CC18-01'], ['FG-AT18-01']], {deliver: true, pay: true});
+  mkSO('C004', 'CB', 9, [['FG-GL17-02'], ['FG-LT22-01']], {deliver: true});
+  mkSO('C002', 'HO', 4, [['FG-KL24-02'], ['FG-CC22-02']], {deliver: true});
+  mkSO('C003', 'HO', 2, [['FG-GL18-01'], ['FG-KL17-01'], ['FG-KL24-02'], ['FG-GL18-01'], ['FG-KL17-01']], {state: 'Menunggu Approval'});
+  mkSO('C005', 'TP', 1, [['FG-CC18-01']], {});
+  mkSO('C006', 'CS', 0, [['FG-AT18-01']], {state: 'Draft'});
+  // MTO example
+  const mto = {id: nextNo('so', 'SO'), cust: 'C002', branch: 'HO', pl: 'RES', date: ds(addDays(today(), -3)), user: ROLES[0].name, state: 'Draft', approvedBy: '', note: 'Desain khusus inisial "SJ"',
+    lines: [{item: 'FG-LT22-01', serial: '', berat: 3.0, qty: 1, disc: 0, mto: true}]};
+  D.sos.push(mto); log(mto.id, 'Sales order dibuat (desain khusus)'); confirmSO(mto, true);
+  // POS history
+  [['TP', 6, ['FG-CC22-02']], ['CB', 5, ['FG-CP92-01', 'FG-GP92-02']], ['CS', 3, ['FG-GL17-02']], ['TP', 2, ['FG-AT18-01']], ['EV', 1, ['FG-CP92-01']], ['CB', 0, ['FG-GP92-02']]].forEach(([b, days, its]) => {
+    const l = D.locations.find(x => x.branch === b && x.type === 'Marketing');
+    const lines = its.map(it => pick(it, [l.id])).filter(Boolean).map(s => ({serial: s.id, item: s.item, berat: s.berat, disc: 0}));
+    if (lines.length) posCheckout({branch: b, loc: l.id, cust: 'C001', lines, method: 'Tunai', sessionId: null, date: addDays(today(), -days)}, true);
+  });
+  D.logs.forEach(l => l.t -= 3600000); state.role = saved;
+}
+
+/* ================= business logic ================= */
+function checkSO(so) {
+  const total = soTotal(so), c = cust(so.cust), issues = [];
+  if (!so.lines.length) issues.push({lvl: 'b', msg: 'Sales order belum memiliki baris item.'});
+  so.lines.forEach((l, i) => { if (!l.serial && !l.mto) issues.push({lvl: 'b', msg: `Baris ${i + 1}: pilih serial FG atau tandai sebagai MTO.`}); });
+  const maxD = Math.max(0, ...so.lines.map(l => +l.disc || 0));
+  if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Diskon ${maxD}% melebihi batas ${D.rules.maxDisc}%: perlu approval supervisor.`});
+  if (total > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Total ${rp(total)} melebihi batas ${rp(D.rules.maxNoApproval)}: perlu approval supervisor.`});
+  if (c.limit > 0) { const open = arOpen(so.cust); if (open + total > c.limit) issues.push({lvl: 'w', appr: true, msg: `Limit kredit terlampaui: piutang berjalan ${rp(open)} + order ${rp(total)} > limit ${rp(c.limit)}.`}); }
+  return issues;
+}
+
+function confirmSO(so, silent) {
+  // reserve serials, create MTO requests, create DO
+  so.lines.forEach(l => {
+    if (l.mto) {
+      const pr = {id: nextNo('pr', 'MTO'), so: so.id, item: l.item, berat: l.berat, need: ds(addDays(today(), 21)), state: 'Diminta', spk: '', serial: ''};
+      D.prs.push(pr); log(so.id, `Baris ${item(l.item).name} diteruskan ke PPIC sebagai ${pr.id}`); log(pr.id, `Permintaan produksi dari ${so.id}`);
+    } else { const s = ser(l.serial); s.status = 'Reserved'; s.ref = so.id; }
+  });
+  so.state = 'Sales Order'; so.confirmed = Date.now();
+  log(so.id, 'Sales order dikonfirmasi; stok direservasi', so.lines.filter(l => l.serial).map(l => l.serial));
+  const ready = so.lines.filter(l => l.serial);
+  if (ready.length) makeDO(so, ready);
+  if (!silent) toast(`${so.id} dikonfirmasi`);
+}
+
+function makeDO(so, lines) {
+  const d = {id: nextNo('do', 'DO'), so: so.id, cust: so.cust, date: ds(today()), state: 'Siap Diambil', lines: lines.map(l => ({serial: l.serial, item: l.item, ok: false}))};
+  D.dos.push(d); log(so.id, `Delivery order ${d.id} dibuat otomatis`); log(d.id, `Dibuat dari ${so.id}`);
+  return d;
+}
+
+function validateDO(d, silent) {
+  d.state = 'Terkirim'; d.done = Date.now();
+  d.lines.forEach(l => { const s = ser(l.serial); s.status = 'Terjual'; s.loc = 'CUST'; s.ref = d.so; });
+  log(d.id, 'Picking terverifikasi scan serial; barang dikirim', d.lines.map(l => l.serial));
+  const so = D.sos.find(s => s.id === d.so);
+  const lines = so.lines.filter(l => d.lines.some(x => x.serial === l.serial));
+  const total = lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
+  const c = cust(so.cust);
+  const inv = {id: nextNo('inv', 'INV'), so: so.id, pos: '', cust: so.cust, date: ds(today()), due: ds(addDays(today(), c.termin || 0)), total, paid: 0, state: 'Belum Lunas', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: lineCalc(l, so.pl).sub}))};
+  D.invoices.push(inv); log(so.id, `Invoice ${inv.id} dibuat otomatis dari ${d.id}; AR bertambah ${rp(total)}`); log(inv.id, `Dibuat otomatis dari ${d.id}`);
+  if (!silent) toast(`${d.id} tervalidasi, ${inv.id} terbit`);
+}
+
+function payInvoice(inv, amt, method, silent) {
+  amt = Math.min(+amt || 0, inv.total - inv.paid); if (amt <= 0) return;
+  inv.paid += amt; inv.state = inv.paid >= inv.total - 1 ? 'Lunas' : 'Sebagian';
+  D.payments.push({id: nextNo('pay', 'PAY'), inv: inv.id, date: ds(today()), amt, method});
+  log(inv.id, `Pembayaran ${rp(amt)} (${method}) dicatat; status ${inv.state}`);
+  if (inv.so) log(inv.so, `Pembayaran ${rp(amt)} untuk ${inv.id}`);
+  if (!silent) toast('Pembayaran tercatat, AR terbarui');
+}
+
+function posCheckout(o, silent) {
+  const pl = plFor(o.cust).id;
+  const lines = o.lines.map(l => ({...l, sub: lineCalc({item: l.item, berat: l.berat, qty: 1, disc: l.disc}, pl).sub}));
+  const total = lines.reduce((a, l) => a + l.sub, 0);
+  const p = {id: nextNo('pos', `POS-${o.branch}`), branch: o.branch, loc: o.loc, cust: o.cust, date: ds(o.date || today()), t: +(o.date || new Date()), method: o.method, total, lines, session: o.sessionId};
+  D.posOrders.push(p);
+  lines.forEach(l => { const s = ser(l.serial); s.status = 'Terjual'; s.loc = 'CUST'; s.ref = p.id; });
+  const kredit = o.method === 'Kredit';
+  const inv = {id: nextNo('inv', 'INV'), so: '', pos: p.id, cust: o.cust, date: p.date, due: ds(addDays(o.date || today(), kredit ? cust(o.cust).termin : 0)), total, paid: kredit ? 0 : total, state: kredit ? 'Belum Lunas' : 'Lunas', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: l.sub}))};
+  D.invoices.push(inv);
+  if (!kredit) D.payments.push({id: nextNo('pay', 'PAY'), inv: inv.id, date: p.date, amt: total, method: o.method});
+  log(p.id, `Penjualan POS ${br(o.branch).name}: ${lines.length} item, ${rp(total)} (${o.method}); stok etalase berkurang`, lines.map(l => l.serial));
+  log(inv.id, `Invoice otomatis dari ${p.id}`);
+  if (o.sessionId) { const s = D.sessions.find(x => x.id === o.sessionId); if (s) { s.sales += total; if (o.method === 'Tunai') s.cash += total; } }
+  return p;
+}
+
+/* ================= state & routing ================= */
+const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
+const MENUS = [
+  {id: 'dashboard', label: 'Dashboard'},
+  {id: 'sales', label: 'Penjualan', sub: [['quotations', 'Quotation'], ['orders', 'Sales Order'], ['approvals', 'Approval'], ['customers', 'Customer']]},
+  {id: 'pos', label: 'Kasir POS', sub: [['pos', 'Kasir'], ['sessions', 'Sesi Kasir'], ['posorders', 'Transaksi POS']]},
+  {id: 'ops', label: 'Pengiriman & MTO', sub: [['deliveries', 'Delivery Order'], ['mto', 'Permintaan Produksi (MTO)']]},
+  {id: 'fin', label: 'Invoice & AR', sub: [['invoices', 'Invoice'], ['aging', 'AR Aging']]},
+  {id: 'rep', label: 'Laporan', sub: [['stock', 'Stok Produksi vs Marketing'], ['trace', 'Telusur Serial FG'], ['salesrep', 'Analisis Penjualan']]},
+  {id: 'cfg', label: 'Konfigurasi', sub: [['products', 'Produk FG'], ['pricelist', 'Pricelist'], ['rules', 'Aturan Approval'], ['locations', 'Lokasi & Cabang']]}];
+const VMAP = {so: 'sales', do: 'ops', inv: 'fin'};
+const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id === v || (m.sub || []).some(s => s[0] === v)) || MENUS[0];
+const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
+
+function go(view, id = null) { state.view = view; state.id = id; state.q = ''; if (view !== 'so') state.draft = null; const h = id ? `${view}-${String(id).replace(/[^A-Za-z0-9]/g, '-')}` : view; try { history.replaceState(null, '', '#' + h); } catch (e) {} render(); window.scrollTo(0, 0); }
+
+function renderNav() {
+  const cur = menuOf(state.view);
+  $('#nav').innerHTML = MENUS.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}">${m.label}</button>`).join('');
+  $('#sub').innerHTML = (cur.sub || []).map(([v, l]) => `<button data-v="${v}" class="${state.view === v ? 'on' : ''}">${l}</button>`).join('') || '<span class="mut small" style="padding:8px 4px">Ringkasan Sales Order Management</span>';
+  $('#sub').style.display = '';
+}
+
+const CP = (title, right = '', crumbs = []) => `<div class="cp"><div class="crumb">${crumbs.map(([t, v]) => `<a data-go="${v}">${esc(t)}</a> / `).join('')}${title}</div>${right}</div>`;
+const SR = ph => `<input class="search" id="q" placeholder="${ph}" value="${esc(state.q)}" aria-label="Cari">`;
+const tagState = s => {
+  const m = {'Draft': '', 'Quotation Terkirim': 'i', 'Menunggu Approval': 'w', 'Sales Order': 'ok', 'Selesai': 'ok', 'Batal': 'b', 'Ditolak': 'b', 'Siap Diambil': 'w', 'Terkirim': 'ok', 'Belum Lunas': 'w', 'Sebagian': 'i', 'Lunas': 'ok', 'Diminta': 'w', 'Diproduksi': 'i', 'Selesai Produksi': 'ok', 'Tersedia': 'ok', 'Reserved': 'w', 'Terjual': 'i', 'Buka': 'ok', 'Tutup': ''};
+  return `<span class="tag ${m[s] ?? ''}">${esc(s)}</span>`;
+};
+const flt = (rows, f) => { const q = state.q.toLowerCase(); return q ? rows.filter(r => f(r).toLowerCase().includes(q)) : rows; };
+
+/* ================= views ================= */
+const V = {};
+
+V.dashboard = () => {
+  const t0 = ds(today()), m0 = ds(new Date(today().getFullYear(), today().getMonth(), 1));
+  const inv = D.invoices;
+  const sToday = inv.filter(i => i.date === t0).reduce((a, i) => a + i.total, 0);
+  const sMonth = inv.filter(i => i.date >= m0).reduce((a, i) => a + i.total, 0);
+  const ar = inv.reduce((a, i) => a + i.total - i.paid, 0);
+  const waiting = D.sos.filter(s => s.state === 'Menunggu Approval').length;
+  const mtoAct = D.prs.filter(p => p.state !== 'Selesai Produksi').length;
+  const doOpen = D.dos.filter(d => d.state !== 'Terkirim').length;
+  // by branch
+  const byB = {}; D.branches.forEach(b => byB[b.id] = 0);
+  D.invoices.forEach(i => { const b = i.so ? (D.sos.find(s => s.id === i.so) || {}).branch : (D.posOrders.find(p => p.id === i.pos) || {}).branch; if (b) byB[b] += i.total; });
+  const maxB = Math.max(1, ...Object.values(byB));
+  const byC = {}; D.invoices.forEach(i => i.lines.forEach(l => { const c = item(l.item).cat; byC[c] = (byC[c] || 0) + l.sub; }));
+  const maxC = Math.max(1, ...Object.values(byC));
+  const recent = [...D.sos].reverse().slice(0, 6);
+  return CP('Dashboard Penjualan', `<button class="btn p" data-new="so">+ Quotation baru</button>`) + `
+  <div class="grid g4">
+    <div class="card kpi hi"><div class="mut small">Penjualan bulan ini</div><div class="n">${rp(sMonth)}</div><div class="small">Hari ini ${rp(sToday)}</div></div>
+    <div class="card kpi"><div class="mut small">Piutang (AR) berjalan</div><div class="n">${rp(ar)}</div><div class="small mut">${inv.filter(i => i.state !== 'Lunas').length} invoice terbuka</div></div>
+    <div class="card kpi" style="cursor:pointer" data-go="approvals"><div class="mut small">SO menunggu approval</div><div class="n">${waiting}</div><div class="small mut">Klik untuk meninjau</div></div>
+    <div class="card kpi"><div class="mut small">Pengiriman & MTO aktif</div><div class="n">${doOpen} DO · ${mtoAct} MTO</div><div class="small mut">Belum selesai</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Penjualan per lokasi</h3><p class="small mut" style="margin:4px 0 10px">Sales order dan POS, realtime dari invoice</p>
+      ${D.branches.map(b => `<div class="bar"><span>${b.name}</span><span class="t"><i style="width:${byB[b.id] / maxB * 100}%"></i></span><span class="r">${rp(byB[b.id])}</span></div>`).join('')}</div>
+    <div class="card"><h3>Penjualan per kategori</h3><p class="small mut" style="margin:4px 0 10px">Berdasarkan baris invoice</p>
+      ${Object.entries(byC).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="bar"><span>${c}</span><span class="t"><i class="m" style="width:${v / maxC * 100}%"></i></span><span class="r">${rp(v)}</span></div>`).join('')}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Sales order terbaru</h3><div class="scroll"><table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Customer</th><th>Lokasi</th><th class="r">Total</th><th>Status</th><th>Pengiriman</th><th>Invoice</th></tr></thead>
+  <tbody>${recent.map(soRow).join('')}</tbody></table></div></div>`;
+};
+
+function soFlags(so) {
+  const dos = D.dos.filter(d => d.so === so.id), invs = D.invoices.filter(i => i.so === so.id), prs = D.prs.filter(p => p.so === so.id);
+  const del = !dos.length ? (prs.length && so.state === 'Sales Order' ? 'Menunggu produksi' : '–') : dos.every(d => d.state === 'Terkirim') && !prs.some(p => p.state !== 'Selesai Produksi') ? 'Terkirim' : 'Sebagian / proses';
+  const inv = !invs.length ? '–' : invs.every(i => i.state === 'Lunas') ? 'Lunas' : 'Belum Lunas';
+  return {dos, invs, prs, del, inv};
+}
+const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open="so" data-id="${esc(so.id)}"><td><b>${esc(so.id)}</b></td><td>${fmtD(so.date)}</td><td>${esc(cust(so.cust).name)}</td><td>${esc(br(so.branch).name)}</td><td class="r">${rp(soTotal(so))}</td><td>${tagState(so.state)}</td><td class="small">${esc(f.del)}</td><td>${f.inv === '–' ? '–' : tagState(f.inv)}</td></tr>`; };
+
+const soList = (title, filter) => {
+  const rows = flt(D.sos.filter(filter), s => s.id + cust(s.cust).name + s.state + br(s.branch).name).reverse();
+  return CP(title, SR('Cari nomor, customer, status…') + `<button class="btn p" data-new="so">+ Baru</button>`) +
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Customer</th><th>Lokasi</th><th class="r">Total</th><th>Status</th><th>Pengiriman</th><th>Invoice</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">Belum ada data.</td></tr>'}</tbody></table></div></div>`;
+};
+V.quotations = () => soList('Quotation', s => ['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Ditolak'].includes(s.state));
+V.orders = () => soList('Sales Order', s => ['Sales Order', 'Selesai', 'Batal'].includes(s.state));
+V.approvals = () => {
+  const rows = D.sos.filter(s => s.state === 'Menunggu Approval');
+  const isSup = state.role === 'sup';
+  return CP('Approval Sales Order') + (isSup ? '' : `<div class="alert w">Anda login sebagai <b>${esc(role().name)}</b>. Hanya Supervisor Sales yang dapat menyetujui. Keluar lalu masuk dengan akun supervisor untuk mencoba.</div>`) +
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Customer</th><th class="r">Total</th><th>Alasan approval</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Setujui</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Tolak</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">Tidak ada SO yang menunggu approval.</td></tr>'}</tbody></table></div></div>`;
+};
+
+/* ----- SO form ----- */
+function newSO() {
+  const r = role();
+  return {id: '', cust: 'C002', branch: r.branch === 'HO' || !r.branch ? 'HO' : r.branch, pl: 'RES', date: ds(today()), user: r.name, state: 'Draft', lines: [], approvedBy: '', note: '', _new: true};
+}
+V.so = () => {
+  let so = state.draft || D.sos.find(s => s.id === state.id);
+  if (!so) return CP('Sales order tidak ditemukan', '', [['Sales Order', 'orders']]);
+  const edit = ['Draft', 'Quotation Terkirim', 'Ditolak'].includes(so.state);
+  const steps = ['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Sales Order', 'Selesai'];
+  const f = so._new ? {dos: [], invs: [], prs: []} : soFlags(so);
+  const issues = so.lines.length ? checkSO(so) : [];
+  const total = soTotal(so);
+  const c = cust(so.cust);
+  const isQuo = ['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Ditolak'].includes(so.state);
+  let acts = '';
+  if (edit) acts += `<button class="btn p" data-act="so-save">Simpan</button>`;
+  if (so.state === 'Draft' && !so._new) acts += `<button class="btn" data-act="so-send">Kirim quotation</button>`;
+  if (edit) acts += `<button class="btn g" data-act="so-confirm">Konfirmasi order</button>`;
+  if (so.state === 'Menunggu Approval') acts += `<button class="btn g" data-act="approve" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled title="Hanya Supervisor"'}>Setujui</button><button class="btn d" data-act="reject" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled'}>Tolak</button>`;
+  if (['Draft', 'Quotation Terkirim', 'Menunggu Approval', 'Ditolak'].includes(so.state) && !so._new) acts += `<button class="btn d" data-act="so-cancel">Batalkan</button>`;
+  if (so.state === 'Sales Order' && f.invs.length && f.invs.every(i => i.state === 'Lunas') && f.del === 'Terkirim') acts += `<button class="btn" data-act="so-done">Tandai selesai</button>`;
+  const tl = [
+    ['Quotation dibuat', !so._new], ['Quotation dikirim / diverifikasi', so.state !== 'Draft' && !so._new],
+    ['Disetujui & dikonfirmasi (stok direservasi)', ['Sales Order', 'Selesai'].includes(so.state)],
+    ...(f.prs.length ? [['Produksi MTO selesai (' + f.prs.map(p => p.spk || p.id).join(', ') + ')', f.prs.every(p => p.state === 'Selesai Produksi')]] : []),
+    ['Barang dikirim', f.dos.length > 0 && f.dos.every(d => d.state === 'Terkirim') && !f.prs.some(p => p.state !== 'Selesai Produksi')],
+    ['Invoice terbit', f.invs.length > 0], ['Lunas', f.invs.length > 0 && f.invs.every(i => i.state === 'Lunas')]];
+  const logs = D.logs.filter(l => l.doc === so.id).reverse();
+  const smart = so._new ? '' : `<div class="smart">
+    <button data-go="deliveries" data-q="${esc(so.id)}"><b>${f.dos.length}</b>Delivery</button>
+    <button data-go="mto" data-q="${esc(so.id)}"><b>${f.prs.length}</b>Produksi MTO</button>
+    <button data-go="invoices" data-q="${esc(so.id)}"><b>${f.invs.length}</b>Invoice</button></div>`;
+  const opt = (arr, v, lab) => arr.map(x => `<option value="${esc(x.id)}" ${x.id === v ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
+  const lineRows = so.lines.map((l, i) => {
+    const it = item(l.item), lc = lineCalc(l, so.pl);
+    const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Tersedia' || (s.ref === so.id && so.id)) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'].includes(s.loc));
+    const am = availBy(l.item);
+    const availTxt = Object.entries(am).map(([k, n]) => `${loc(k).name}: ${n}`).join(' · ') || 'Stok kosong di semua lokasi';
+    if (!edit) {
+      const s = l.serial ? ser(l.serial) : null;
+      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – produksi baru</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
+    }
+    return `<tr><td><select data-li="${i}" data-k="item" aria-label="Produk">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Stok realtime: ${esc(availTxt)}</div></td>
+      <td><select data-li="${i}" data-k="serial" aria-label="Serial"><option value="__mto" ${l.mto ? 'selected' : ''}>MTO – buat produksi baru</option>${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
+      <td class="r">${l.mto ? `<input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:80px" aria-label="Estimasi berat">` : gr(l.berat)}</td>
+      <td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td>
+      <td class="r"><input type="number" min="0" max="100" step="0.5" data-li="${i}" data-k="disc" value="${esc(l.disc || 0)}" style="width:64px" aria-label="Diskon"></td>
+      <td class="r"><b>${rp(lc.sub)}</b></td><td><button class="x" data-del="${i}" aria-label="Hapus baris">×</button></td></tr>`;
+  }).join('');
+  return CP(so._new ? 'Baru' : esc(so.id), '', [[isQuo ? 'Quotation' : 'Sales Order', isQuo ? 'quotations' : 'orders']]) + `
+  <div class="bar2"><div class="acts">${acts}</div><div class="status">${steps.map(s => `<span class="${s === so.state || (so.state === 'Ditolak' && s === 'Draft') ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px" id="soGrid">
+  <div class="card">
+    ${smart}
+    <div class="mut small">${isQuo ? 'Quotation' : 'Sales Order'}${so.state === 'Batal' ? ' · dibatalkan' : ''}${so.state === 'Ditolak' ? ' · ditolak supervisor, silakan revisi' : ''}</div>
+    <div class="docno">${so._new ? 'Quotation baru' : esc(so.id)}</div>
+    <div class="fields">
+      <div class="f"><label for="fc">Customer</label>${edit ? `<select id="fc" data-k="cust">${opt(D.customers, so.cust, x => x.name)}</select>` : esc(c.name)}</div>
+      <div class="f"><label>Tanggal</label>${fmtD(so.date)}</div>
+      <div class="f"><label for="fb">Lokasi penjualan</label>${edit ? `<select id="fb" data-k="branch">${opt(D.branches, so.branch, x => x.name)}</select>` : esc(br(so.branch).name)}</div>
+      <div class="f"><label>Pricelist</label>${esc((D.pricelists.find(p => p.id === so.pl) || {}).name)}</div>
+      <div class="f"><label>Tipe order</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (stok tersedia)'}</div>
+      <div class="f"><label>Sales</label>${esc(so.user)}</div>
+      <div class="f"><label>Limit kredit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Tunai'}</div>
+      <div class="f"><label>Termin</label>${c.termin ? c.termin + ' hari' : 'Tunai'}</div>
+      ${so.approvedBy ? `<div class="f"><label>Disetujui oleh</label>${esc(so.approvedBy)}</div>` : ''}
+      <div class="f"><label for="fn">Catatan</label>${edit ? `<input id="fn" data-k="note" value="${esc(so.note)}">` : esc(so.note || '–')}</div>
+    </div>
+    ${edit && issues.length ? issues.map(i => `<div class="alert ${i.lvl}">${esc(i.msg)}</div>`).join('') : ''}
+    ${edit && so.lines.length && !issues.length ? '<div class="alert ok">Harga, limit kredit, dan stok tervalidasi. Order dapat langsung dikonfirmasi tanpa approval.</div>' : ''}
+    <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial FG</th><th class="r">Berat</th><th class="r">Harga/gram</th><th class="r">Ongkos</th><th class="r">Disc</th><th class="r">Subtotal</th><th></th></tr></thead>
+    <tbody>${lineRows || `<tr><td colspan="8" class="mut">Belum ada baris. ${edit ? 'Tambahkan produk di bawah.' : ''}</td></tr>`}</tbody></table></div>
+    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Pilih produk">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Tambah produk</button></div>` : ''}
+    <div class="tot"><div><span class="mut">Total sebelum diskon</span><span>${rp(so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0))}</span></div><div class="big"><span>Total</span><span>${rp(total)}</span></div></div>
+    <p class="small mut">Harga = berat × harga per gram sesuai kadar dan pricelist + ongkos pembuatan, dikurangi diskon.</p>
+  </div>
+  <div class="grid" style="align-content:start">
+    <div class="card"><h3 style="margin-bottom:8px;font-size:16px">Status pesanan</h3><ul class="tl">${tl.map(([t, d]) => `<li class="${d ? 'd' : ''}">${esc(t)}</li>`).join('')}</ul></div>
+    <div class="card chat"><h3 style="margin-bottom:6px;font-size:16px">Riwayat dokumen</h3>${logs.map(l => `<div><b>${esc(l.user)}</b> <span class="mut">${fmtT(l.t)}</span><br>${esc(l.msg)}</div>`).join('') || '<div class="mut">Belum ada aktivitas.</div>'}</div>
+  </div></div>`;
+}
+
+/* ----- POS ----- */
+V.pos = () => {
+  const P = state.pos;
+  const myB = role().branch === 'HO' ? 'TP' : role().branch;
+  const open = D.sessions.find(s => s.state === 'Buka' && s.branch === (P ? P.branch : myB));
+  if (!P || !open) {
+    const opts = D.branches.filter(b => b.id !== 'HO');
+    return CP('Kasir POS') + `<div class="card" style="max-width:560px"><h3>Buka sesi kasir</h3><p class="mut small">Pilih lokasi penjualan, lalu masukkan saldo kas awal. Sesi yang masih terbuka akan dilanjutkan.</p>
+    <div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pb">Lokasi</label><select id="pb">${opts.map(b => `<option value="${b.id}" ${b.id === myB ? 'selected' : ''}>${b.name}${D.sessions.some(s => s.state === 'Buka' && s.branch === b.id) ? ' (sesi terbuka)' : ''}</option>`).join('')}</select></div>
+    <div class="f"><label for="pc">Kas awal</label><input id="pc" type="number" min="0" step="50000" value="2000000"></div></div>
+    <button class="btn p" data-act="pos-open">Buka / lanjutkan sesi</button></div>`;
+  }
+  const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
+  const stock = D.serials.filter(s => s.loc === l.id && s.status === 'Tersedia' && !P.cart.some(c => c.serial === s.id));
+  const plid = plFor(P.cust).id;
+  const total = P.cart.reduce((a, c) => a + lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub, 0);
+  return CP(`Kasir POS · ${esc(br(P.branch).name)}`, `<span class="mut small">${esc(open.id)} · dibuka ${fmtT(open.opened)}</span><button class="btn" data-act="pos-close">Tutup sesi</button>`) + `
+  <div class="pos">
+    <div class="card">
+      <form class="scan" id="scanF"><input id="scan" placeholder="Scan / ketik barcode serial FG, lalu Enter" autocomplete="off" aria-label="Scan barcode"><button class="btn p">Scan</button></form>
+      <p class="small mut" style="margin:8px 0 0">Stok etalase ${esc(l.name)}: ${stock.length} item. Klik kartu produk untuk mensimulasikan scan.</p>
+      <div class="prods">${stock.map(s => { const it = item(s.item); return `<button class="prod" data-scan="${esc(s.id)}"><div class="pic">${esc(it.kadar)}</div><b>${esc(it.name)}</b><span>${esc(s.id)} · ${gr(s.berat)}</span><br><span>${rp(lineCalc({item: s.item, berat: s.berat, qty: 1}, plid).sub)}</span></button>`; }).join('') || '<p class="mut">Stok etalase habis. Minta transfer dari gudang.</p>'}</div>
+    </div>
+    <div class="card cart">
+      <div class="f" style="grid-template-columns:90px 1fr"><label for="pcu">Customer</label><select id="pcu">${D.customers.map(c => `<option value="${c.id}" ${c.id === P.cust ? 'selected' : ''}>${esc(c.name)} (${c.tipe})</option>`).join('')}</select></div>
+      <div class="scroll"><table><thead><tr><th>Item</th><th class="r">Berat</th><th class="r">Harga</th><th></th></tr></thead><tbody>
+      ${P.cart.map((c, i) => `<tr><td><b>${esc(item(c.item).name)}</b><div class="avail">${esc(c.serial)}</div></td><td class="r">${gr(c.berat)}</td><td class="r">${rp(lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub)}</td><td><button class="x" data-cdel="${i}" aria-label="Hapus">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="mut">Keranjang kosong. Scan barcode untuk menambah item.</td></tr>'}
+      </tbody></table></div>
+      <div class="tot" style="justify-content:stretch"><div class="big" style="grid-template-columns:1fr auto"><span style="text-align:left">Total</span><span>${rp(total)}</span></div></div>
+      <div class="pay">${['Tunai', 'Transfer', 'EDC / Kartu', 'Kredit'].map(m => `<button class="${P.method === m ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
+      ${P.method === 'Kredit' && !cust(P.cust).limit ? '<div class="alert b">Customer ini tidak memiliki limit kredit.</div>' : ''}
+      <button class="btn g" data-act="pos-pay" ${P.cart.length ? '' : 'disabled'} style="min-height:50px;font-size:16px">Bayar ${rp(total)}</button>
+    </div>
+  </div>`;
+};
+V.sessions = () => CP('Sesi Kasir') + `<div class="card"><div class="scroll"><table><thead><tr><th>Sesi</th><th>Lokasi</th><th>Kasir</th><th>Dibuka</th><th>Ditutup</th><th class="r">Penjualan</th><th class="r">Kas seharusnya</th><th class="r">Kas dihitung</th><th class="r">Selisih</th><th>Status</th></tr></thead><tbody>
+${[...D.sessions].reverse().map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(br(s.branch).name)}</td><td>${esc(s.user)}</td><td>${fmtT(s.opened)}</td><td>${s.closed ? fmtT(s.closed) : '–'}</td><td class="r">${rp(s.sales)}</td><td class="r">${rp(s.start + s.cash)}</td><td class="r">${s.counted != null ? rp(s.counted) : '–'}</td><td class="r">${s.counted != null ? rp(s.counted - s.start - s.cash) : '–'}</td><td>${tagState(s.state)}</td></tr>`).join('') || '<tr><td colspan="10" class="mut">Belum ada sesi. Buka dari menu Kasir.</td></tr>'}</tbody></table></div></div>`;
+V.posorders = () => { const rows = flt([...D.posOrders].reverse(), p => p.id + br(p.branch).name + cust(p.cust).name + p.lines.map(l => l.serial).join(' '));
+  return CP('Transaksi POS', SR('Cari nomor, lokasi, serial…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Waktu</th><th>Lokasi</th><th>Customer</th><th>Item</th><th>Metode</th><th class="r">Total</th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada transaksi.</td></tr>'}</tbody></table></div></div>`; };
+
+/* ----- Delivery ----- */
+V.deliveries = () => { const rows = flt([...D.dos].reverse(), d => d.id + d.so + cust(d.cust).name + d.state);
+  return CP('Delivery Order', SR('Cari DO, SO, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sumber</th><th>Customer</th><th>Tanggal</th><th>Item</th><th>Status</th></tr></thead><tbody>
+  ${rows.map(d => `<tr class="click" data-open="do" data-id="${esc(d.id)}"><td><b>${esc(d.id)}</b></td><td>${esc(d.so)}</td><td>${esc(cust(d.cust).name)}</td><td>${fmtD(d.date)}</td><td>${d.lines.length}</td><td>${tagState(d.state)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada delivery order.</td></tr>'}</tbody></table></div></div>`; };
+V.do = () => {
+  const d = D.dos.find(x => x.id === state.id); if (!d) return CP('DO tidak ditemukan', '', [['Delivery Order', 'deliveries']]);
+  const done = d.state === 'Terkirim', all = d.lines.every(l => l.ok), canG = state.role === 'gudang';
+  return CP(esc(d.id), '', [['Delivery Order', 'deliveries']]) + `
+  <div class="bar2"><div class="acts">${!done ? `<button class="btn g" data-act="do-validate" ${all && canG ? '' : 'disabled'}>Validasi pengiriman</button>` : ''}</div><div class="status">${['Siap Diambil', 'Terkirim'].map(s => `<span class="${s === d.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  ${!done && !canG ? '<div class="alert w">Picking dan validasi dilakukan oleh peran Gudang Barang Jadi. Keluar lalu masuk dengan akun supervisor untuk mencoba.</div>' : ''}
+  <div class="card"><div class="docno">${esc(d.id)}</div><div class="fields"><div class="f"><label>Sumber</label><a href="#" data-open="so" data-id="${esc(d.so)}">${esc(d.so)}</a></div><div class="f"><label>Customer</label>${esc(cust(d.cust).name)}</div><div class="f"><label>Tanggal</label>${fmtD(d.date)}</div></div>
+  ${!done ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan serial FG yang diambil dari rak, lalu Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
+  <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial direservasi</th><th>Lokasi</th><th class="r">Berat</th><th>SPK asal</th><th>Picking</th></tr></thead><tbody>
+  ${d.lines.map(l => { const s = ser(l.serial); return `<tr><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b></td><td>${done ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Terscan</span>' : `<span class="tag w">Belum</span>${canG && !done ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulasi scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
+  <p class="small mut">Sistem menolak serial yang tidak sesuai reservasi, sehingga barang yang dikirim pasti sesuai pesanan dan histori SPK-nya tercatat.</p></div>`;
+};
+
+/* ----- MTO ----- */
+V.mto = () => { const rows = flt([...D.prs].reverse(), p => p.id + p.so + item(p.item).name + p.state + p.spk);
+  return CP('Permintaan Produksi (MTO)', SR('Cari nomor, SO, SPK…')) + `<p class="small mut" style="margin-top:-6px">Simulasi sisi PPIC/produksi untuk demo integrasi; proses produksi berada di luar ruang lingkup blueprint.</p><div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sales order</th><th>Produk</th><th class="r">Est. berat</th><th>Dibutuhkan</th><th>SPK</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td><a href="#" data-open="so" data-id="${esc(p.so)}">${esc(p.so)}</a></td><td>${esc(item(p.item).name)}</td><td class="r">${gr(p.berat)}</td><td>${fmtD(p.need)}</td><td>${esc(p.spk || '–')}</td><td>${tagState(p.state)}</td><td class="r">${p.state === 'Diminta' ? `<button class="btn" data-act="mto-start" data-id="${esc(p.id)}">Terbitkan SPK</button>` : p.state === 'Diproduksi' ? `<button class="btn g" data-act="mto-done" data-id="${esc(p.id)}">Selesai & terima FG</button>` : `<a href="#" data-trace="${esc(p.serial)}">${esc(p.serial)}</a>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada permintaan produksi.</td></tr>'}</tbody></table></div></div>`; };
+
+/* ----- Invoices ----- */
+V.invoices = () => { const rows = flt([...D.invoices].reverse(), i => i.id + (i.so || i.pos) + cust(i.cust).name + i.state);
+  return CP('Invoice', SR('Cari invoice, SO, POS, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sumber</th><th>Customer</th><th>Tanggal</th><th>Jatuh tempo</th><th class="r">Total</th><th class="r">Sisa</th><th>Status</th></tr></thead><tbody>
+  ${rows.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td>${esc(i.so || i.pos)}</td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}</td><td class="r">${rp(i.total)}</td><td class="r">${rp(i.total - i.paid)}</td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada invoice.</td></tr>'}</tbody></table></div></div>`; };
+V.inv = () => {
+  const i = D.invoices.find(x => x.id === state.id); if (!i) return CP('Invoice tidak ditemukan', '', [['Invoice', 'invoices']]);
+  const pays = D.payments.filter(p => p.inv === i.id), canF = state.role === 'fin';
+  return CP(esc(i.id), '', [['Invoice', 'invoices']]) + `<div class="bar2"><div class="acts">${i.state !== 'Lunas' ? `<button class="btn g" data-act="inv-pay" ${canF ? '' : 'disabled title="Hanya Finance"'}>Catat pembayaran</button>` : ''}</div><div class="status">${['Belum Lunas', 'Sebagian', 'Lunas'].map(s => `<span class="${s === i.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  ${i.state !== 'Lunas' && !canF ? '<div class="alert w">Pembayaran dicatat oleh peran Finance (AR).</div>' : ''}
+  <div class="card"><div class="docno">${esc(i.id)}</div><div class="fields"><div class="f"><label>Customer</label>${esc(cust(i.cust).name)}</div><div class="f"><label>Sumber</label>${i.so ? `<a href="#" data-open="so" data-id="${esc(i.so)}">${esc(i.so)}</a>` : esc(i.pos)}</div><div class="f"><label>Tanggal</label>${fmtD(i.date)}</div><div class="f"><label>Jatuh tempo</label>${fmtD(i.due)}</div></div>
+  <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial</th><th class="r">Jumlah</th></tr></thead><tbody>${i.lines.map(l => `<tr><td>${esc(item(l.item).name)}</td><td><a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tot"><div class="big"><span>Total</span><span>${rp(i.total)}</span></div><div><span class="mut">Dibayar</span><span>${rp(i.paid)}</span></div><div><span class="mut">Sisa piutang</span><span><b>${rp(i.total - i.paid)}</b></span></div></div>
+  ${pays.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Pembayaran</h3><table><tbody>${pays.map(p => `<tr><td>${esc(p.id)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+};
+V.aging = () => {
+  const B = ['Belum jatuh tempo', '1–30 hari', '31–60 hari', '> 60 hari'];
+  const rows = {};
+  D.invoices.filter(i => i.state !== 'Lunas').forEach(i => { const late = Math.floor((today() - new Date(i.due + 'T00:00:00')) / 864e5); const b = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3; rows[i.cust] = rows[i.cust] || [0, 0, 0, 0]; rows[i.cust][b] += i.total - i.paid; });
+  const tot = [0, 0, 0, 0]; Object.values(rows).forEach(r => r.forEach((v, k) => tot[k] += v));
+  return CP('AR Aging') + `<div class="grid g4" style="margin-bottom:14px">${B.map((b, k) => `<div class="card kpi ${k === 0 ? 'hi' : ''}"><div class="mut small">${b}</div><div class="n">${rp(tot[k])}</div></div>`).join('')}</div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>Customer</th>${B.map(b => `<th class="r">${b}</th>`).join('')}<th class="r">Total</th><th class="r">Limit</th></tr></thead><tbody>
+  ${Object.entries(rows).map(([c, r]) => `<tr><td>${esc(cust(c).name)}</td>${r.map(v => `<td class="r">${v ? rp(v) : '–'}</td>`).join('')}<td class="r"><b>${rp(r.reduce((a, b) => a + b, 0))}</b></td><td class="r">${cust(c).limit ? rp(cust(c).limit) : '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Tidak ada piutang terbuka.</td></tr>'}</tbody></table></div></div>`;
+};
+
+/* ----- Reports ----- */
+V.stock = () => {
+  const types = ['Produksi', 'Gudang', 'Marketing'];
+  const rows = D.items.map(it => {
+    const ss = D.serials.filter(s => s.item === it.id && s.loc !== 'CUST');
+    const c = {}; types.forEach(t => c[t] = ss.filter(s => loc(s.loc).type === t && s.status === 'Tersedia').length);
+    const res = ss.filter(s => s.status === 'Reserved').length;
+    const g = ss.filter(s => s.status !== 'Terjual').reduce((a, s) => a + s.berat, 0);
+    return {it, c, res, g, tot: ss.filter(s => s.status !== 'Terjual').length};
+  });
+  const max = Math.max(1, ...rows.map(r => r.tot));
+  const sum = t => rows.reduce((a, r) => a + r.c[t], 0);
+  return CP('Laporan Stok Produksi vs Marketing') + `
+  <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="mut small">Stok produksi (QC)</div><div class="n">${sum('Produksi')} pcs</div></div><div class="card kpi"><div class="mut small">Stok gudang barang jadi</div><div class="n">${sum('Gudang')} pcs</div></div><div class="card kpi hi"><div class="mut small">Stok marketing (toko, cabang, event)</div><div class="n">${sum('Marketing')} pcs</div></div><div class="card kpi"><div class="mut small">Direservasi untuk SO</div><div class="n">${rows.reduce((a, r) => a + r.res, 0)} pcs</div></div></div>
+  <div class="card"><p class="small mut" style="margin-top:0">Satu sumber data stok untuk tim produksi dan marketing, per serial FG. Batang: hitam = produksi + gudang, hijau = marketing, abu = reserved.</p><div class="scroll"><table><thead><tr><th>Produk</th><th>Kadar</th><th class="r">Produksi</th><th class="r">Gudang</th><th class="r">Marketing</th><th class="r">Reserved</th><th class="r">Total berat</th><th style="width:28%">Komposisi</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td><b>${esc(r.it.name)}</b><div class="avail">${esc(r.it.id)}</div></td><td>${esc(r.it.kadar)}</td><td class="r">${r.c.Produksi}</td><td class="r">${r.c.Gudang}</td><td class="r">${r.c.Marketing}</td><td class="r">${r.res}</td><td class="r">${gr(r.g)}</td><td><div style="display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--soft);width:${r.tot / max * 100}%"><i style="flex:${r.c.Produksi + r.c.Gudang};background:var(--ink)"></i><i style="flex:${r.c.Marketing};background:var(--mint2)"></i><i style="flex:${r.res};background:var(--mut)"></i></div></td></tr>`).join('')}</tbody></table></div></div>`;
+};
+V.trace = () => {
+  const q = (state.q || '').trim(); const s = q ? ser(q) : null;
+  const evts = s ? D.logs.filter(l => l.serials.includes(s.id)).sort((a, b) => a.t - b.t) : [];
+  const spk = s ? D.spks.find(x => x.id === s.spk) : null;
+  return CP('Telusur Serial FG') + `<div class="card" style="margin-bottom:14px"><form class="scan" id="trF"><input id="trq" placeholder="Scan atau ketik serial FG, misal ${esc(D.serials[3].id)}" value="${esc(q)}" aria-label="Serial FG"><button class="btn p">Telusuri</button></form>
+  <p class="small mut" style="margin:8px 0 0">Contoh serial: ${D.serials.filter((x, i) => i % 9 === 0).slice(0, 6).map(x => `<a href="#" data-trace="${esc(x.id)}">${esc(x.id)}</a>`).join(', ')}</p></div>
+  ${q && !s ? '<div class="alert b">Serial tidak ditemukan.</div>' : ''}
+  ${s ? `<div class="grid g2"><div class="card"><div class="mut small">Serial FG</div><div class="docno">${esc(s.id)}</div><div class="fields" style="grid-template-columns:1fr">
+  <div class="f"><label>Produk</label>${esc(item(s.item).name)} (${esc(item(s.item).id)})</div><div class="f"><label>Kadar / berat</label>${esc(s.kadar)} · ${gr(s.berat)}</div>
+  <div class="f"><label>SPK asal</label><b>${esc(s.spk)}</b> ${spk ? `<span class="small mut">· dibuat ${fmtD(spk.created)} · ${esc(spk.status)}</span>` : ''}</div>
+  <div class="f"><label>Lokasi</label>${s.loc === 'CUST' ? 'Sudah di customer' : esc(loc(s.loc).name)}</div><div class="f"><label>Status</label>${tagState(s.status)} ${s.ref ? `<span class="small">${esc(s.ref)}</span>` : ''}</div></div></div>
+  <div class="card"><h3 style="font-size:16px;margin-bottom:8px">Histori</h3><ul class="tl"><li class="d">Diproduksi melalui ${esc(s.spk)} dan diterima dari QC</li>${evts.map(e => `<li class="d">${fmtT(e.t)} · ${esc(e.doc)}: ${esc(e.msg)}</li>`).join('')}</ul></div></div>` : ''}`;
+};
+V.salesrep = () => {
+  const days = [...Array(14)].map((_, k) => ds(addDays(today(), k - 13)));
+  const so = days.map(d => D.invoices.filter(i => i.date === d && i.so).reduce((a, i) => a + i.total, 0));
+  const pos = days.map(d => D.invoices.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.total, 0));
+  const max = Math.max(1, ...days.map((_, k) => so[k] + pos[k]));
+  const byCust = {}; D.invoices.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.total);
+  return CP('Analisis Penjualan') + `<div class="card" style="margin-bottom:14px"><h3>Penjualan 14 hari terakhir</h3><p class="small mut" style="margin:4px 0 12px">Hitam = sales order, hijau = POS toko/cabang/event</p>
+  ${days.map((d, k) => `<div class="bar"><span>${fmtD(d)}</span><span class="t" style="display:flex"><i style="width:${so[k] / max * 100}%;border-radius:0"></i><i class="m" style="width:${pos[k] / max * 100}%;border-radius:0"></i></span><span class="r">${rp(so[k] + pos[k])}</span></div>`).join('')}</div>
+  <div class="card"><h3 style="margin-bottom:8px">Penjualan per customer</h3><div class="scroll"><table><thead><tr><th>Customer</th><th>Tipe</th><th class="r">Total penjualan</th><th class="r">Piutang</th></tr></thead><tbody>${Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(cust(c).name)}</td><td>${esc(cust(c).tipe)}</td><td class="r">${rp(v)}</td><td class="r">${rp(arOpen(c))}</td></tr>`).join('')}</tbody></table></div></div>`;
+};
+
+/* ----- Config ----- */
+V.customers = () => { const rows = flt(D.customers, c => c.id + c.name + c.tipe);
+  return CP('Customer', SR('Cari customer…') + `<button class="btn p" data-act="cust-new">+ Baru</button>`) + `<div class="card"><div class="scroll"><table><thead><tr><th>Kode</th><th>Nama</th><th>Tipe</th><th>Telepon</th><th class="r">Limit kredit</th><th class="r">Termin</th><th class="r">Piutang</th></tr></thead><tbody>
+  ${rows.map(c => `<tr><td>${esc(c.id)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.tipe)}</td><td>${esc(c.phone)}</td><td class="r">${c.limit ? rp(c.limit) : 'Tunai'}</td><td class="r">${c.termin ? c.termin + ' hari' : '–'}</td><td class="r">${rp(arOpen(c.id))}</td></tr>`).join('')}</tbody></table></div></div>`; };
+V.products = () => { const rows = flt(D.items, i => i.id + i.name + i.cat + i.kadar);
+  return CP('Produk FG', SR('Cari produk…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Kode / barcode</th><th>Nama</th><th>Kategori</th><th>Family</th><th>Kadar</th><th class="r">Ongkos</th><th class="r">Serial tersedia</th></tr></thead><tbody>
+  ${rows.map(i => `<tr><td>${esc(i.id)}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.cat)}</td><td>${esc(i.fam)}</td><td>${esc(i.kadar)}</td><td class="r">${rp(i.ongkos)}</td><td class="r">${D.serials.filter(s => s.item === i.id && s.status === 'Tersedia').length}</td></tr>`).join('')}</tbody></table></div></div>`; };
+V.pricelist = () => CP('Pricelist harga per gram') + `<div class="card"><p class="small mut" style="margin-top:0">Ubah angka lalu klik di luar kolom; harga di seluruh quotation draft langsung mengikuti. Harga emas dalam data ini adalah contoh.</p><div class="scroll"><table><thead><tr><th>Kadar</th>${D.pricelists.map(p => `<th class="r">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+${D.kadar.map(k => `<tr><td><b>${k}</b></td>${D.pricelists.map(p => `<td class="r"><input type="number" min="0" step="1000" data-plk="${p.id}|${k}" value="${p.g[k]}" style="width:140px;text-align:right" aria-label="${esc(p.name)} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+V.rules = () => CP('Aturan Approval Sales Order') + `<div class="card" style="max-width:640px"><div class="fields" style="grid-template-columns:1fr">
+<div class="f"><label for="r1">Batas nilai tanpa approval</label><input id="r1" type="number" step="1000000" value="${D.rules.maxNoApproval}"></div>
+<div class="f"><label for="r2">Diskon maksimum tanpa approval (%)</label><input id="r2" type="number" step="0.5" value="${D.rules.maxDisc}"></div></div>
+<p class="small mut">SO yang melebihi salah satu batas, atau membuat piutang customer melewati limit kredit, otomatis masuk antrean approval supervisor.</p><button class="btn p" data-act="rules-save">Simpan aturan</button></div>`;
+V.locations = () => CP('Lokasi & Cabang') + `<div class="card"><div class="scroll"><table><thead><tr><th>Kode</th><th>Lokasi stok</th><th>Tipe</th><th>Cabang</th><th class="r">Serial tersedia</th></tr></thead><tbody>
+${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${l.type}</td><td>${esc(br(l.branch).name)}</td><td class="r">${D.serials.filter(s => s.loc === l.id && s.status === 'Tersedia').length}</td></tr>`).join('')}</tbody></table></div></div>`;
+
+/* ================= render & events ================= */
+function render() {
+  if (!VIEWS_OK.has(state.view)) state.view = 'dashboard';
+  renderNav();
+  $('#app').innerHTML = (V[state.view] || V.dashboard)();
+  const g = $('#soGrid'); if (g && innerWidth < 900) g.style.gridTemplateColumns = '1fr';
+  save();
+}
+
+function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); const f = $('#mbox input,#mbox select'); if (f) f.focus(); }
+function closeModal() { $('#modal').classList.remove('on'); }
+
+function curSO() { return state.draft || D.sos.find(s => s.id === state.id); }
+function persistDraft(so) {
+  if (so._new) { delete so._new; so.id = nextNo('so', 'SO'); D.sos.push(so); log(so.id, 'Quotation dibuat'); state.draft = null; state.id = so.id; }
+  return so;
+}
+
+function scanToCart(code) {
+  const P = state.pos; code = code.trim(); if (!code) return;
+  const s = ser(code); const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
+  if (!s) return toast(`Barcode ${code} tidak dikenal`, true);
+  if (P.cart.some(c => c.serial === s.id)) return toast('Item sudah ada di keranjang', true);
+  if (s.status !== 'Tersedia') return toast(`${s.id} berstatus ${s.status} (${s.ref})`, true);
+  if (s.loc !== l.id) return toast(`${s.id} ada di ${loc(s.loc).name}, bukan di etalase ini`, true);
+  P.cart.push({serial: s.id, item: s.item, berat: s.berat, disc: 0}); render();
+  const i = $('#scan'); if (i) i.focus();
+}
+
+function pickScan(d, code) {
+  code = code.trim(); const l = d.lines.find(x => x.serial === code);
+  if (!l) return toast(`Serial ${code} tidak sesuai reservasi DO ini`, true);
+  if (l.ok) return toast('Serial sudah discan', true);
+  l.ok = true; log(d.id, `Serial ${code} terscan saat picking`, [code]); render(); const i = $('#pick'); if (i) i.focus();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,a,tr.click,.kpi[data-go]'); if (!t) return;
+  if (t.tagName === 'A') e.preventDefault();
+  const d = t.dataset;
+  if (d.m) { const m = MENUS.find(x => x.id === d.m); return go(m.sub ? m.sub[0][0] : m.id); }
+  if (d.v) return go(d.v);
+  if (d.go) { go(d.go); if (d.q) { state.q = d.q; render(); } return; }
+  if (d.open) return go(d.open, d.id);
+  if (d.trace) { state.view = 'trace'; state.q = d.trace; try { history.replaceState(null, '', '#trace'); } catch (er) {} return render(); }
+  if (d.new === 'so') { state.view = 'so'; state.id = null; state.draft = newSO(); state.draft.pl = plFor(state.draft.cust).id; return render(); }
+  if (d.del != null) { const so = curSO(); so.lines.splice(+d.del, 1); return render(); }
+  if (d.scan) return scanToCart(d.scan);
+  if (d.cdel != null) { state.pos.cart.splice(+d.cdel, 1); return render(); }
+  if (d.pm) { state.pos.method = d.pm; return render(); }
+  if (d.pickdemo) return pickScan(D.dos.find(x => x.id === state.id), d.pickdemo);
+  if (d.close != null) return closeModal();
+  const a = d.act; if (!a) return;
+  const so = curSO();
+  if (a === 'add-line') {
+    const it = $('#addItem').value; const s = D.serials.find(x => x.item === it && x.status === 'Tersedia' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
+    so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc: 0} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc: 0, mto: true});
+    if (!s) toast('Stok tidak tersedia: baris otomatis ditandai MTO (produksi baru)');
+    return render();
+  }
+  if (a === 'so-save') { persistDraft(so); log(so.id, 'Disimpan'); toast('Tersimpan'); return render(); }
+  if (a === 'so-send') { so.state = 'Quotation Terkirim'; log(so.id, `Quotation dikirim ke ${cust(so.cust).name}`); toast('Quotation ditandai terkirim'); return render(); }
+  if (a === 'so-cancel') { so.state = 'Batal'; log(so.id, 'Dibatalkan'); return render(); }
+  if (a === 'so-done') { so.state = 'Selesai'; log(so.id, 'Order selesai: terkirim dan lunas'); return render(); }
+  if (a === 'so-confirm') {
+    const iss = checkSO(so);
+    if (iss.some(i => i.lvl === 'b')) return toast(iss.find(i => i.lvl === 'b').msg, true);
+    persistDraft(so);
+    if (iss.some(i => i.appr)) { so.state = 'Menunggu Approval'; log(so.id, 'Dikirim untuk approval: ' + iss.filter(i => i.appr).map(i => i.msg).join(' ')); toast('Perlu approval supervisor: SO masuk antrean approval'); return render(); }
+    confirmSO(so); return render();
+  }
+  if (a === 'approve' || a === 'reject') {
+    if (state.role !== 'sup') return toast('Hanya Supervisor Sales yang dapat menyetujui', true);
+    const s = D.sos.find(x => x.id === d.id);
+    if (a === 'approve') { s.approvedBy = role().name; log(s.id, 'Disetujui supervisor'); confirmSO(s); }
+    else { s.state = 'Ditolak'; log(s.id, 'Ditolak supervisor'); toast(`${s.id} ditolak`); }
+    return render();
+  }
+  if (a === 'do-validate') { validateDO(D.dos.find(x => x.id === state.id)); return render(); }
+  if (a === 'mto-start') { const p = D.prs.find(x => x.id === d.id); p.state = 'Diproduksi'; p.spk = `SPK-${String(new Date().getFullYear()).slice(2)}${pad(new Date().getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`; D.spks.push({id: p.spk, item: p.item, qty: 1, status: 'Proses', created: ds(today())}); log(p.id, `SPK ${p.spk} diterbitkan PPIC`); log(p.so, `Produksi MTO berjalan dengan ${p.spk}`); toast(`${p.spk} diterbitkan`); return render(); }
+  if (a === 'mto-done') {
+    const p = D.prs.find(x => x.id === d.id), it = item(p.item); p.state = 'Selesai Produksi';
+    const sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Selesai';
+    const sid = `${it.id.replace('FG-', '')}-${pad(D.serials.length + 1)}`, w = +(p.berat * 1.02).toFixed(2);
+    D.serials.push({id: sid, item: it.id, kadar: it.kadar, berat: w, spk: p.spk, loc: 'WFG', status: 'Reserved', ref: p.so}); p.serial = sid;
+    const so2 = D.sos.find(x => x.id === p.so); const ln = so2.lines.find(l => l.mto && l.item === p.item && !l.serial); if (ln) { ln.serial = sid; ln.berat = w; ln.mto = false; ln.wasMto = true; }
+    log(p.id, `FG ${sid} (${gr(w)}) diterima dari QC, tertaut ke ${p.spk}`, [sid]); log(p.so, `FG MTO ${sid} siap; direservasi untuk order ini`, [sid]);
+    if (ln) makeDO(so2, [ln]); toast(`FG ${sid} diterima, DO dibuat`); return render();
+  }
+  if (a === 'inv-pay') {
+    if (state.role !== 'fin') return toast('Hanya Finance yang mencatat pembayaran', true);
+    const i = D.invoices.find(x => x.id === state.id);
+    return modal(`<h3>Catat pembayaran ${esc(i.id)}</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pa">Jumlah</label><input id="pa" type="number" value="${Math.round(i.total - i.paid)}"></div><div class="f"><label for="pm">Metode</label><select id="pm"><option>Transfer</option><option>Tunai</option><option>Giro</option></select></div></div><div class="acts"><button class="btn g" data-act="inv-pay-ok">Simpan</button><button class="btn" data-close="1">Batal</button></div>`);
+  }
+  if (a === 'inv-pay-ok') { payInvoice(D.invoices.find(x => x.id === state.id), $('#pa').value, $('#pm').value); closeModal(); return render(); }
+  if (a === 'pos-open') {
+    const b = $('#pb').value; let s = D.sessions.find(x => x.state === 'Buka' && x.branch === b);
+    if (!s) { s = {id: nextNo('ses', `SES-${b}`), branch: b, user: role().name, opened: Date.now(), start: +$('#pc').value || 0, sales: 0, cash: 0, state: 'Buka'}; D.sessions.push(s); log(s.id, `Sesi kasir dibuka di ${br(b).name}`); }
+    state.pos = {branch: b, cart: [], cust: 'C001', method: 'Tunai'}; render(); const i = $('#scan'); if (i) i.focus(); return;
+  }
+  if (a === 'pos-pay') {
+    const P = state.pos; const s = D.sessions.find(x => x.state === 'Buka' && x.branch === P.branch);
+    if (P.method === 'Kredit' && !cust(P.cust).limit) return toast('Customer ini tidak memiliki limit kredit', true);
+    const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
+    const p = posCheckout({branch: P.branch, loc: l.id, cust: P.cust, lines: P.cart, method: P.method === 'EDC / Kartu' ? 'EDC' : P.method, sessionId: s.id});
+    P.cart = []; render();
+    return modal(`<h3>Pembayaran berhasil</h3><p><b>${esc(p.id)}</b> · ${esc(br(p.branch).name)}<br>${fmtT(p.t)} · ${esc(p.method)}</p><table><tbody>${p.lines.map(l => `<tr><td>${esc(item(l.item).name)}<div class="avail">${esc(l.serial)} · ${gr(l.berat)}</div></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>${rp(p.total)}</b></td></tr></tbody></table><p class="small mut">Stok etalase, data penjualan, dan AR sudah terbarui secara realtime.</p><button class="btn p" data-close="1">Transaksi baru</button>`);
+  }
+  if (a === 'pos-close') {
+    const P = state.pos; const s = D.sessions.find(x => x.state === 'Buka' && x.branch === P.branch);
+    return modal(`<h3>Tutup sesi ${esc(s.id)}</h3><p class="small">Kas awal ${rp(s.start)} + penjualan tunai ${rp(s.cash)} = <b>${rp(s.start + s.cash)}</b><br>Total penjualan sesi (semua metode): ${rp(s.sales)}</p><div class="f"><label for="cc">Kas dihitung</label><input id="cc" type="number" value="${s.start + s.cash}"></div><div class="acts" style="margin-top:12px"><button class="btn g" data-act="pos-close-ok">Tutup sesi</button><button class="btn" data-close="1">Batal</button></div>`);
+  }
+  if (a === 'pos-close-ok') {
+    const P = state.pos; const s = D.sessions.find(x => x.state === 'Buka' && x.branch === P.branch);
+    s.counted = +$('#cc').value || 0; s.closed = Date.now(); s.state = 'Tutup'; log(s.id, `Sesi ditutup; selisih kas ${rp(s.counted - s.start - s.cash)}`);
+    state.pos = null; closeModal(); toast('Sesi kasir ditutup'); return go('sessions');
+  }
+  if (a === 'cust-new') return modal(`<h3>Customer baru</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Nama</label><input id="cn"></div><div class="f"><label for="ct">Tipe</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="cp">Telepon</label><input id="cp"></div><div class="f"><label for="cl">Limit kredit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Termin (hari)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Simpan</button><button class="btn" data-close="1">Batal</button></div>`);
+  if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Nama wajib diisi', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer tersimpan'); return render(); }
+  if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; toast('Aturan approval disimpan'); return render(); }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target, so = state.view === 'so' ? curSO() : null;
+  if (t.id === 'role') { state.role = t.value; toast('Peran: ' + role().name); return render(); }
+  if (t.id === 'pcu') { state.pos.cust = t.value; return render(); }
+  if (t.dataset.plk) { const [p, k] = t.dataset.plk.split('|'); D.pricelists.find(x => x.id === p).g[k] = +t.value || 0; toast('Harga diperbarui'); return save(); }
+  if (!so) return;
+  if (t.dataset.li != null) {
+    const l = so.lines[+t.dataset.li], k = t.dataset.k;
+    if (k === 'item') { l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Tersedia' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; l.mto = false; } else { l.serial = ''; l.mto = true; l.berat = item(t.value).bw; } }
+    else if (k === 'serial') { if (t.value === '__mto') { l.serial = ''; l.mto = true; l.berat = item(l.item).bw; } else { l.serial = t.value; l.berat = ser(t.value).berat; l.mto = false; } }
+    else l[k] = +t.value || 0;
+    return render();
+  }
+  if (t.dataset.k) { so[t.dataset.k] = t.value; if (t.dataset.k === 'cust') so.pl = plFor(t.value).id; if (t.dataset.k !== 'note') render(); }
+});
+
+document.addEventListener('input', e => { if (e.target.id === 'q') { state.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
+document.addEventListener('submit', e => {
+  e.preventDefault(); if (e.target.id === 'loginF') return;
+  if (e.target.id === 'scanF') { const v = $('#scan').value; $('#scan').value = ''; scanToCart(v); }
+  if (e.target.id === 'pickF') { pickScan(D.dos.find(x => x.id === state.id), $('#pick').value); }
+  if (e.target.id === 'trF') { state.q = $('#trq').value.trim(); render(); }
+});
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); state.pos = null; state.draft = null; toast('Data contoh dikembalikan'); go('dashboard'); });
+
+/* ================= boot ================= */
+const SKEY = 'megah-erp-som-user';
+$('#demo').innerHTML = '<b>Akun demo</b>' + ROLES.map(r => `<button type="button" data-demo="${r.id}"><span>${esc(r.name)}</span><span class="mut">${r.u} / ${r.pw}</span></button>`).join('');
+function startSession(r) {
+  state.role = r.id; state.pos = null; state.draft = null;
+  try { sessionStorage.setItem(SKEY, r.id); } catch (e) {}
+  document.body.classList.remove('out'); $('#uname').textContent = r.name;
+  const home = {kasir: 'pos', gudang: 'deliveries', fin: 'invoices', sup: 'approvals'}[r.id] || 'dashboard';
+  go(location.hash && state.view !== 'dashboard' ? state.view : home, state.id);
+}
+$('#loginF').addEventListener('submit', e => {
+  e.preventDefault(); e.stopPropagation();
+  const r = ROLES.find(x => x.u === $('#lu').value.trim().toLowerCase() && x.pw === $('#lp').value);
+  if (!r) { $('#lerr').textContent = 'Username atau password salah.'; return; }
+  $('#lerr').textContent = ''; $('#lp').value = ''; startSession(r);
+});
+$('#demo').addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (!b) return; const r = ROLES.find(x => x.id === b.dataset.demo); $('#lu').value = r.u; $('#lp').value = r.pw; $('#lp').focus(); });
+$('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
+D = load();
+if (!D || !D.serials) { D = seed(); seedHistory(); }
+const h = location.hash.slice(1);
+if (h) { const base = h.split('-')[0]; if (VIEWS_OK.has(h)) state.view = h; else if (['so', 'do', 'inv'].includes(base)) { const id = h.slice(base.length + 1); const coll = base === 'so' ? D.sos : base === 'do' ? D.dos : D.invoices; const f = coll.find(x => x.id.replace(/[^A-Za-z0-9]/g, '-') === id); if (f) { state.view = base; state.id = f.id; } } }
+let saved = null; try { saved = sessionStorage.getItem(SKEY); } catch (e) {}
+const sr = ROLES.find(r => r.id === saved);
+if (sr) { state.role = sr.id; document.body.classList.remove('out'); $('#uname').textContent = sr.name; render(); } else { $('#lu').focus(); }
+}
+</script>
+</body>
+</html>
