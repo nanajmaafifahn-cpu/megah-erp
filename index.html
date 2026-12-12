@@ -355,11 +355,11 @@ const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.classNam
 
 /* ================= master & seed data ================= */
 const ROLES = [
-  {id: 'sales', name: 'Rina – Sales HO', branch: 'HO', u: 'sales', pw: 'sales123'},
-  {id: 'sup', name: 'Budi – Supervisor Sales', branch: 'HO', u: 'supervisor', pw: 'super123'},
-  {id: 'kasir', name: 'Dewi – Kasir Toko Pusat', branch: 'TP', u: 'kasir', pw: 'kasir123'},
-  {id: 'gudang', name: 'Agus – Gudang Barang Jadi', branch: 'HO', u: 'gudang', pw: 'gudang123'},
-  {id: 'fin', name: 'Sari – Finance (AR)', branch: 'HO', u: 'finance', pw: 'finance123'},
+  {id: 'sales', name: 'Sales', branch: 'HO', u: 'sales', pw: 'sales123'},
+  {id: 'sup', name: 'Sales Supervisor', branch: 'HO', u: 'supervisor', pw: 'super123'},
+  {id: 'ppic', name: 'Production Planning', branch: 'HO', u: 'ppic', pw: 'ppic123'},
+  {id: 'gudang', name: 'Inventory', branch: 'HO', u: 'inventory', pw: 'inventory123'},
+  {id: 'fin', name: 'Finance', branch: 'HO', u: 'finance', pw: 'finance123'},
 ];
 const KEY = 'megah-erp-som-v1';
 
@@ -773,7 +773,7 @@ V.do = () => {
   const done = d.state === 'Terkirim', all = d.lines.every(l => l.ok), canG = state.role === 'gudang';
   return CP(esc(d.id), '', [['Delivery Order', 'deliveries']]) + `
   <div class="bar2"><div class="acts">${!done ? `<button class="btn g" data-act="do-validate" ${all && canG ? '' : 'disabled'}>Validasi pengiriman</button>` : ''}</div><div class="status">${['Siap Diambil', 'Terkirim'].map(s => `<span class="${s === d.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
-  ${!done && !canG ? '<div class="alert w">Picking dan validasi dilakukan oleh peran Gudang Barang Jadi. Keluar lalu masuk dengan akun supervisor untuk mencoba.</div>' : ''}
+  ${!done && !canG ? '<div class="alert w">Picking dan validasi dilakukan oleh peran Inventory. Keluar lalu masuk dengan akun Inventory untuk mencoba.</div>' : ''}
   <div class="card"><div class="docno">${esc(d.id)}</div><div class="fields"><div class="f"><label>Sumber</label><a href="#" data-open="so" data-id="${esc(d.so)}">${esc(d.so)}</a></div><div class="f"><label>Customer</label>${esc(cust(d.cust).name)}</div><div class="f"><label>Tanggal</label>${fmtD(d.date)}</div></div>
   ${!done ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan serial FG yang diambil dari rak, lalu Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
   <div class="scroll"><table><thead><tr><th>Produk</th><th>Serial direservasi</th><th>Lokasi</th><th class="r">Berat</th><th>SPK asal</th><th>Picking</th></tr></thead><tbody>
@@ -783,8 +783,8 @@ V.do = () => {
 
 /* ----- MTO ----- */
 V.mto = () => { const rows = flt([...D.prs].reverse(), p => p.id + p.so + item(p.item).name + p.state + p.spk);
-  return CP('Permintaan Produksi (MTO)', SR('Cari nomor, SO, SPK…')) + `<p class="small mut" style="margin-top:-6px">Simulasi sisi PPIC/produksi untuk demo integrasi; proses produksi berada di luar ruang lingkup blueprint.</p><div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sales order</th><th>Produk</th><th class="r">Est. berat</th><th>Dibutuhkan</th><th>SPK</th><th>Status</th><th></th></tr></thead><tbody>
-  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td><a href="#" data-open="so" data-id="${esc(p.so)}">${esc(p.so)}</a></td><td>${esc(item(p.item).name)}</td><td class="r">${gr(p.berat)}</td><td>${fmtD(p.need)}</td><td>${esc(p.spk || '–')}</td><td>${tagState(p.state)}</td><td class="r">${p.state === 'Diminta' ? `<button class="btn" data-act="mto-start" data-id="${esc(p.id)}">Terbitkan SPK</button>` : p.state === 'Diproduksi' ? `<button class="btn g" data-act="mto-done" data-id="${esc(p.id)}">Selesai & terima FG</button>` : `<a href="#" data-trace="${esc(p.serial)}">${esc(p.serial)}</a>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada permintaan produksi.</td></tr>'}</tbody></table></div></div>`; };
+  return CP('Permintaan Produksi (MTO)', SR('Cari nomor, SO, SPK…')) + `<p class="small mut" style="margin-top:-6px">Simulasi sisi PPIC/produksi untuk demo integrasi; proses produksi berada di luar ruang lingkup blueprint.</p>${state.role === 'ppic' ? '' : `<div class="alert w">Anda login sebagai <b>${esc(role().name)}</b>. Penerbitan SPK dan penerimaan FG dilakukan oleh peran Production Planning. Keluar lalu masuk dengan akun Production Planning untuk mencoba.</div>`}<div class="card"><div class="scroll"><table><thead><tr><th>Nomor</th><th>Sales order</th><th>Produk</th><th class="r">Est. berat</th><th>Dibutuhkan</th><th>SPK</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td><a href="#" data-open="so" data-id="${esc(p.so)}">${esc(p.so)}</a></td><td>${esc(item(p.item).name)}</td><td class="r">${gr(p.berat)}</td><td>${fmtD(p.need)}</td><td>${esc(p.spk || '–')}</td><td>${tagState(p.state)}</td><td class="r">${p.state === 'Diminta' ? `<button class="btn" data-act="mto-start" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Hanya Production Planning"'}>Terbitkan SPK</button>` : p.state === 'Diproduksi' ? `<button class="btn g" data-act="mto-done" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Hanya Production Planning"'}>Selesai & terima FG</button>` : `<a href="#" data-trace="${esc(p.serial)}">${esc(p.serial)}</a>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada permintaan produksi.</td></tr>'}</tbody></table></div></div>`; };
 
 /* ----- Invoices ----- */
 V.invoices = () => { const rows = flt([...D.invoices].reverse(), i => i.id + (i.so || i.pos) + cust(i.cust).name + i.state);
@@ -946,6 +946,7 @@ document.addEventListener('click', e => {
     return render();
   }
   if (a === 'do-validate') { validateDO(D.dos.find(x => x.id === state.id)); return render(); }
+  if ((a === 'mto-start' || a === 'mto-done') && state.role !== 'ppic') return toast('Hanya Production Planning yang memproses permintaan produksi', true);
   if (a === 'mto-start') { const p = D.prs.find(x => x.id === d.id); p.state = 'Diproduksi'; p.spk = `SPK-${String(new Date().getFullYear()).slice(2)}${pad(new Date().getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`; D.spks.push({id: p.spk, item: p.item, qty: 1, status: 'Proses', created: ds(today())}); log(p.id, `SPK ${p.spk} diterbitkan PPIC`); log(p.so, `Produksi MTO berjalan dengan ${p.spk}`); toast(`${p.spk} diterbitkan`); return render(); }
   if (a === 'mto-done') {
     const p = D.prs.find(x => x.id === d.id), it = item(p.item); p.state = 'Selesai Produksi';
@@ -1022,7 +1023,7 @@ function startSession(r) {
   state.role = r.id; state.pos = null; state.draft = null;
   try { sessionStorage.setItem(SKEY, r.id); } catch (e) {}
   document.body.classList.remove('out'); $('#uname').textContent = r.name;
-  const home = {kasir: 'pos', gudang: 'deliveries', fin: 'invoices', sup: 'approvals'}[r.id] || 'dashboard';
+  const home = {ppic: 'mto', gudang: 'stock', fin: 'invoices', sup: 'approvals'}[r.id] || 'dashboard';
   go(location.hash && state.view !== 'dashboard' ? state.view : home, state.id);
 }
 $('#loginF').addEventListener('submit', e => {
