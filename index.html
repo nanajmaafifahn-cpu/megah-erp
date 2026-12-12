@@ -378,6 +378,7 @@ const ROLES = [
   {id: 'ppic', name: 'Production Planning', branch: 'HO', u: 'ppic', pw: 'ppic123'},
   {id: 'gudang', name: 'Inventory', branch: 'HO', u: 'inventory', pw: 'inventory123'},
   {id: 'fin', name: 'Finance', branch: 'HO', u: 'finance', pw: 'finance123'},
+  {id: 'pur', name: 'Purchasing', branch: 'HO', u: 'purchasing', pw: 'purchasing123'},
 ];
 const KEY = 'megah-erp-som-v2';
 
@@ -561,14 +562,57 @@ function posCheckout(o, silent) {
   return p;
 }
 
+/* ================= purchasing ================= */
+const mat = id => D.materials.find(m => m.id === id) || {};
+const sup = id => D.suppliers.find(s => s.id === id) || {};
+const qtyU = (q, m) => `${(+q || 0).toLocaleString('en-US')} ${mat(m).unit || ''}`;
+function receivePO(p, daysAgo = 0, silent) {
+  const m = mat(p.mat), g = {id: nextNo('grn', 'GR'), date: ds(addDays(today(), -daysAgo)), po: p.id, sup: p.sup, mat: p.mat, qty: p.qty, by: silent ? 'Inventory' : role().name};
+  D.grns.push(g); p.state = 'Received'; p.grn = g.id; m.stock += p.qty;
+  log(p.id, `Goods received under ${g.id}; ${m.name} stock +${qtyU(p.qty, p.mat)}`);
+  if (!silent) toast(`${g.id} recorded: ${m.name} +${qtyU(p.qty, p.mat)}`);
+}
+function billPO(p, daysAgo = 0, silent) {
+  const d0 = addDays(today(), -daysAgo), b = {id: nextNo('bill', 'BILL'), date: ds(d0), due: ds(addDays(d0, sup(p.sup).termin || 0)), po: p.id, sup: p.sup, total: p.total, state: 'Unpaid', paid: ''};
+  D.bills.push(b); p.bill = b.id; p.state = 'Billed';
+  log(p.id, `Supplier bill ${b.id} recorded (${rp(b.total)})`);
+  if (!silent) toast(`${b.id} recorded; accounts payable +${rp(b.total)}`);
+}
+function payBill(b, daysAgo = 0, silent) {
+  b.state = 'Paid'; b.paid = ds(addDays(today(), -daysAgo));
+  const p = D.porders.find(x => x.id === b.po); if (p) { p.state = 'Closed'; log(p.id, `Bill ${b.id} paid; PO closed`); }
+  if (!silent) toast(`${b.id} paid; ${p ? p.id + ' closed' : ''}`);
+}
+function seedPurchasing() {
+  D.suppliers = [
+    {id: 'S001', name: 'PT Logam Mulia Nusantara', cat: 'Gold', phone: '021-5550-1200', termin: 30},
+    {id: 'S002', name: 'CV Perak Kotagede Jaya', cat: 'Silver', phone: '0274-555-871', termin: 14},
+    {id: 'S003', name: 'UD Paduan Logam Surabaya', cat: 'Alloy', phone: '031-555-4410', termin: 14},
+    {id: 'S004', name: 'PT Sinar Batu Permata', cat: 'Gemstones', phone: '021-5550-7788', termin: 30}];
+  D.materials = [
+    {id: 'RM-AU24', name: 'Gold granules 24K', unit: 'g', stock: 850, min: 1000, price: 1380000, sup: 'S001'},
+    {id: 'RM-AG999', name: 'Fine silver 999', unit: 'g', stock: 1200, min: 2000, price: 16500, sup: 'S002'},
+    {id: 'RM-ALY', name: 'Gold alloy (Cu/Ag)', unit: 'g', stock: 120, min: 400, price: 2500, sup: 'S003'},
+    {id: 'RM-CZ', name: 'Cubic zirconia stones', unit: 'pcs', stock: 180, min: 200, price: 12000, sup: 'S004'}];
+  D.preqs = []; D.porders = []; D.grns = []; D.bills = [];
+  const mkPR = (m, qty, days, need, note) => { const r = {id: nextNo('preq', 'PR'), date: ds(addDays(today(), -days)), mat: m, qty, need: ds(addDays(today(), need)), note, by: 'Production Planning', state: 'Requested', po: ''}; D.preqs.push(r); return r; };
+  const mkPO = (r, s, m, qty, price, days) => { const p = {id: nextNo('po', 'PO'), date: ds(addDays(today(), -days)), sup: s, mat: m, qty, price, total: qty * price, pr: r ? r.id : '', state: 'Ordered', grn: '', bill: ''}; D.porders.push(p); if (r) { r.state = 'Ordered'; r.po = p.id; } return p; };
+  const p1 = mkPO(mkPR('RM-AG999', 3000, 20, -10, 'Silver bracelet production batch'), 'S002', 'RM-AG999', 3000, 16500, 19);
+  receivePO(p1, 15, true); billPO(p1, 15, true); payBill(D.bills[0], 4, true);
+  const p2 = mkPO(mkPR('RM-ALY', 500, 9, -2, 'Alloy for 18K and 17K items'), 'S003', 'RM-ALY', 500, 2500, 8);
+  receivePO(p2, 4, true); billPO(p2, 4, true);
+  mkPO(mkPR('RM-AU24', 500, 3, 10, 'Gold below minimum stock'), 'S001', 'RM-AU24', 500, 1380000, 2);
+  mkPR('RM-CZ', 300, 1, 14, 'Stones for stud earrings');
+}
+
 /* ================= state & routing ================= */
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
   {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Approval Rules']]},
   {id: 'ppc', label: 'Production Planning', sub: [['mto', 'Production Requests (MTO)'], ['spk', 'Work Orders (SPK)']]},
-  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['deliveries', 'Delivery Orders'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['locations', 'Locations & Branches']]},
+  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['deliveries', 'Delivery Orders'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
   {id: 'fin', label: 'Finance', sub: [['invoices', 'Invoices'], ['aging', 'AR Aging']]},
-  {id: 'pur', label: 'Purchasing', sub: [['purchasing', 'Overview']]}];
+  {id: 'pur', label: 'Purchasing', sub: [['purchasing', 'Overview'], ['preqs', 'Purchase Requests'], ['porders', 'Purchase Orders'], ['grns', 'Goods Receipts'], ['bills', 'Supplier Bills'], ['suppliers', 'Suppliers']]}];
 const VMAP = {so: 'som', do: 'stk', inv: 'fin'};
 const VSUB = {so: 'orders', do: 'deliveries', inv: 'invoices'};
 const ICONS = {
@@ -583,10 +627,11 @@ const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.f
 const ACCESS = {
   sales: ['dashboard', 'quotations', 'orders', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'stock', 'trace', 'products'],
   sup: ['dashboard', 'quotations', 'orders', 'approvals', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'stock', 'trace', 'aging'],
-  ppic: ['mto', 'spk', 'stock', 'trace', 'products', 'purchasing'],
-  gudang: ['stock', 'deliveries', 'trace', 'products', 'locations', 'mto', 'purchasing'],
-  fin: ['invoices', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'purchasing']};
-const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'invoices'};
+  ppic: ['mto', 'spk', 'stock', 'trace', 'products', 'materials', 'purchasing', 'preqs', 'porders'],
+  gudang: ['stock', 'deliveries', 'trace', 'products', 'materials', 'locations', 'mto', 'purchasing', 'porders', 'grns'],
+  fin: ['invoices', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'purchasing', 'porders', 'bills', 'suppliers'],
+  pur: ['purchasing', 'preqs', 'porders', 'grns', 'bills', 'suppliers', 'materials', 'stock']};
+const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'invoices', pur: 'purchasing'};
 const can = v => ['so', 'do', 'inv', 'mto-form'].includes(v) || (ACCESS[state.role] || []).includes(v);
 const visMenus = () => MENUS.map(m => ({...m, sub: (m.sub || []).filter(([v]) => can(v))})).filter(m => m.sub.length);
 const sells = () => ['sales', 'sup'].includes(state.role);
@@ -606,7 +651,7 @@ function renderNav() {
 const CP = (title, right = '', crumbs = []) => `<div class="cp"><div class="crumb">${crumbs.map(([t, v]) => `<a data-go="${v}">${esc(t)}</a> / `).join('')}${title}</div>${right}</div>`;
 const SR = ph => `<input class="search" id="q" placeholder="${ph}" value="${esc(state.q)}" aria-label="Search">`;
 const tagState = s => {
-  const m = {'In Progress': 'i', 'Draft': '','Quotation Sent': 'i', 'Pending Approval': 'w', 'Sales Order': 'ok', 'Done': 'ok', 'Cancelled': 'b', 'Rejected': 'b', 'Ready to Pick': 'w', 'Delivered': 'ok', 'Unpaid': 'w', 'Partial': 'i', 'Paid': 'ok', 'Requested': 'w', 'In Production': 'i', 'Production Done': 'ok', 'Available': 'ok', 'Reserved': 'w', 'Sold': 'i', 'Open': 'ok', 'Closed': ''};
+  const m = {'Ordered': 'i', 'Received': 'i', 'Billed': 'w', 'Closed': 'ok', 'Low stock': 'b', 'OK': 'ok', 'In Progress': 'i','Draft': '','Quotation Sent': 'i', 'Pending Approval': 'w', 'Sales Order': 'ok', 'Done': 'ok', 'Cancelled': 'b', 'Rejected': 'b', 'Ready to Pick': 'w', 'Delivered': 'ok', 'Unpaid': 'w', 'Partial': 'i', 'Paid': 'ok', 'Requested': 'w', 'In Production': 'i', 'Production Done': 'ok', 'Available': 'ok', 'Reserved': 'w', 'Sold': 'i', 'Open': 'ok', 'Closed': ''};
   return `<span class="tag ${m[s] ?? ''}">${esc(s)}</span>`;
 };
 const flt = (rows, f) => { const q = state.q.toLowerCase(); return q ? rows.filter(r => f(r).toLowerCase().includes(q)) : rows; };
@@ -896,8 +941,49 @@ V.rules = () => CP('Sales Order Approval Rules') + `<div class="card" style="max
 V.spk = () => { const rows = flt([...D.spks].reverse(), s => s.id + item(s.item).name + s.status);
   return CP('Work Orders (SPK)', SR('Search SPK, product, status…')) + `<p class="small mut" style="margin-top:-6px">Work orders issued by Production Planning. Every FG serial is linked to the SPK it was produced under.</p><div class="card"><div class="scroll"><table><thead><tr><th>SPK</th><th>Product</th><th>Karat</th><th class="r">Qty</th><th>Created</th><th class="r">Serials produced</th><th>Status</th></tr></thead><tbody>
   ${rows.map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(item(s.item).name)}</td><td>${esc(item(s.item).kadar)}</td><td class="r">${s.qty}</td><td>${fmtD(s.created)}</td><td class="r">${D.serials.filter(x => x.spk === s.id).length}</td><td>${tagState(s.status)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No work orders yet.</td></tr>'}</tbody></table></div></div>`; };
-V.purchasing = () => CP('Purchasing') + `<div class="card" style="max-width:720px"><span class="tag i">Coming soon</span><h3 style="margin:12px 0 6px">Purchasing module</h3><p class="mut" style="margin:0 0 12px">This module will be defined later. Planned scope, connected to the other modules:</p><ul class="tl">
-  <li>Purchase requests for raw gold and silver, raised from Production Planning</li><li>Purchase orders to suppliers</li><li>Goods receipt into Inventory</li><li>Supplier bills passed to Finance (accounts payable)</li></ul></div>`;
+/* ----- Purchasing ----- */
+const lowStock = m => m.stock < m.min;
+const onOrder = id => D.porders.filter(p => p.mat === id && p.state === 'Ordered').reduce((a, p) => a + p.qty, 0);
+const matRows = () => D.materials.map(m => `<tr><td><b>${esc(m.name)}</b><div class="avail">${esc(m.id)}</div></td><td class="r">${qtyU(m.stock, m.id)}</td><td class="r">${qtyU(m.min, m.id)}</td><td class="r">${onOrder(m.id) ? qtyU(onOrder(m.id), m.id) : '–'}</td><td>${esc(sup(m.sup).name)}</td><td>${tagState(lowStock(m) ? 'Low stock' : 'OK')}</td><td class="r">${lowStock(m) && ['ppic', 'pur'].includes(state.role) ? `<button class="btn" data-act="preq-new" data-mat="${m.id}">Request purchase</button>` : ''}</td></tr>`).join('');
+const matHead = '<tr><th>Material</th><th class="r">In stock</th><th class="r">Minimum</th><th class="r">On order</th><th>Main supplier</th><th>Status</th><th></th></tr>';
+V.purchasing = () => {
+  const openPR = D.preqs.filter(r => r.state === 'Requested').length;
+  const waitGR = D.porders.filter(p => p.state === 'Ordered');
+  const ap = D.bills.filter(b => b.state === 'Unpaid').reduce((a, b) => a + b.total, 0);
+  const low = D.materials.filter(lowStock).length;
+  const spend = D.porders.filter(p => p.date >= ds(new Date(today().getFullYear(), today().getMonth(), 1))).reduce((a, p) => a + p.total, 0);
+  return CP('Purchasing Overview') + `<div class="grid g4" style="margin-bottom:14px">
+    <div class="card kpi hi"><div class="mut small">Purchases this month</div><div class="n">${rp(spend)}</div></div>
+    <div class="card kpi"><div class="mut small">Open purchase requests</div><div class="n">${openPR}</div><div class="small mut">Waiting for a PO</div></div>
+    <div class="card kpi"><div class="mut small">POs awaiting receipt</div><div class="n">${waitGR.length}</div><div class="small mut">${rp(waitGR.reduce((a, p) => a + p.total, 0))}</div></div>
+    <div class="card kpi"><div class="mut small">Accounts payable (unpaid bills)</div><div class="n">${rp(ap)}</div><div class="small mut">${low} material(s) below minimum</div></div></div>
+  <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Raw material stock</h3><div class="scroll"><table><thead>${matHead}</thead><tbody>${matRows()}</tbody></table></div></div>
+  <div class="card"><h3 style="margin-bottom:6px">Purchasing flow</h3><ul class="tl"><li class="d">Production Planning raises a purchase request for raw material</li><li class="d">Purchasing turns it into a purchase order to a supplier</li><li class="d">Inventory receives the goods; raw material stock increases</li><li class="d">Finance records the supplier bill and pays it; the PO is closed</li></ul></div>`;
+};
+V.materials = () => CP('Raw Materials') + `<p class="small mut" style="margin-top:-6px">Raw material stock for production. Items below minimum can be requested from Purchasing.</p><div class="card"><div class="scroll"><table><thead>${matHead}</thead><tbody>${matRows()}</tbody></table></div></div>`;
+V.preqs = () => { const rows = flt([...D.preqs].reverse(), r => r.id + mat(r.mat).name + r.state + r.note + r.po);
+  const canPR = ['ppic', 'pur'].includes(state.role), canPO = state.role === 'pur';
+  return CP('Purchase Requests', SR('Search PR, material, status…') + (canPR ? '<button class="btn p" data-act="preq-new">+ New request</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Material</th><th class="r">Qty</th><th>Needed by</th><th>Requested by</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td><b>${esc(r.id)}</b></td><td>${fmtD(r.date)}</td><td>${esc(mat(r.mat).name)}</td><td class="r">${qtyU(r.qty, r.mat)}</td><td>${fmtD(r.need)}</td><td>${esc(r.by)}</td><td class="small">${esc(r.note || '–')}</td><td>${tagState(r.state)}</td><td class="r">${r.state === 'Requested' ? (canPO ? `<button class="btn g" data-act="po-new" data-pr="${esc(r.id)}">Create PO</button>` : '<span class="small mut">Waiting for Purchasing</span>') : `<span class="small">${esc(r.po)}</span>`}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">No purchase requests yet.</td></tr>'}</tbody></table></div></div>`; };
+V.porders = () => { const rows = flt([...D.porders].reverse(), p => p.id + sup(p.sup).name + mat(p.mat).name + p.state + p.pr);
+  const act = p => p.state === 'Ordered' ? (state.role === 'gudang' ? `<button class="btn g" data-act="po-receive" data-id="${esc(p.id)}">Receive goods</button>` : '<span class="small mut">Awaiting Inventory</span>')
+    : p.state === 'Received' ? (state.role === 'fin' ? `<button class="btn g" data-act="po-bill" data-id="${esc(p.id)}">Record bill</button>` : '<span class="small mut">Awaiting Finance bill</span>')
+    : `<span class="small">${esc(p.bill)}</span>`;
+  return CP('Purchase Orders', SR('Search PO, supplier, material…') + (state.role === 'pur' ? '<button class="btn p" data-act="po-new">+ New PO</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Material</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Total</th><th>Source PR</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtD(p.date)}</td><td>${esc(sup(p.sup).name)}</td><td>${esc(mat(p.mat).name)}</td><td class="r">${qtyU(p.qty, p.mat)}</td><td class="r">${rp(p.price)}</td><td class="r"><b>${rp(p.total)}</b></td><td>${esc(p.pr || '–')}</td><td>${tagState(p.state)}</td><td class="r">${act(p)}</td></tr>`).join('') || '<tr><td colspan="10" class="mut">No purchase orders yet.</td></tr>'}</tbody></table></div></div>
+  <p class="small mut">Status flow: Ordered → Received (Inventory) → Billed (Finance) → Closed (bill paid).</p>`; };
+V.grns = () => { const rows = flt([...D.grns].reverse(), g => g.id + g.po + sup(g.sup).name + mat(g.mat).name);
+  return CP('Goods Receipts', SR('Search GR, PO, supplier…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Purchase order</th><th>Supplier</th><th>Material</th><th class="r">Qty received</th><th>Received by</th></tr></thead><tbody>
+  ${rows.map(g => `<tr><td><b>${esc(g.id)}</b></td><td>${fmtD(g.date)}</td><td>${esc(g.po)}</td><td>${esc(sup(g.sup).name)}</td><td>${esc(mat(g.mat).name)}</td><td class="r">${qtyU(g.qty, g.mat)}</td><td>${esc(g.by)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No goods receipts yet.</td></tr>'}</tbody></table></div></div>
+  <p class="small mut">Goods receipts are recorded by the Inventory role from the Purchase Orders page.</p>`; };
+V.bills = () => { const rows = flt([...D.bills].reverse(), b => b.id + b.po + sup(b.sup).name + b.state);
+  const ap = D.bills.filter(b => b.state === 'Unpaid').reduce((a, b) => a + b.total, 0);
+  return CP('Supplier Bills', SR('Search bill, PO, supplier…')) + `<div class="grid g4" style="margin-bottom:14px"><div class="card kpi hi"><div class="mut small">Accounts payable</div><div class="n">${rp(ap)}</div><div class="small">${D.bills.filter(b => b.state === 'Unpaid').length} unpaid bill(s)</div></div></div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Purchase order</th><th>Supplier</th><th>Bill date</th><th>Due date</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.po)}</td><td>${esc(sup(b.sup).name)}</td><td>${fmtD(b.date)}</td><td>${fmtD(b.due)}</td><td class="r">${rp(b.total)}</td><td>${tagState(b.state)}</td><td class="r">${b.state === 'Unpaid' ? (state.role === 'fin' ? `<button class="btn g" data-act="bill-pay" data-id="${esc(b.id)}">Pay</button>` : '<span class="small mut">Awaiting Finance</span>') : `<span class="small">Paid ${fmtD(b.paid)}</span>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No supplier bills yet.</td></tr>'}</tbody></table></div></div>`; };
+V.suppliers = () => { const rows = flt(D.suppliers, s => s.id + s.name + s.cat);
+  return CP('Suppliers', SR('Search suppliers…') + (state.role === 'pur' ? '<button class="btn p" data-act="sup-new">+ New</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Supplies</th><th>Phone</th><th class="r">Payment terms</th><th class="r">Purchase orders</th><th class="r">Unpaid bills</th></tr></thead><tbody>
+  ${rows.map(s => `<tr><td>${esc(s.id)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.cat)}</td><td>${esc(s.phone)}</td><td class="r">${s.termin ? s.termin + ' days' : 'Cash'}</td><td class="r">${D.porders.filter(p => p.sup === s.id).length}</td><td class="r">${rp(D.bills.filter(b => b.sup === s.id && b.state === 'Unpaid').reduce((a, b) => a + b.total, 0))}</td></tr>`).join('')}</tbody></table></div></div>`; };
 V.locations = () =>CP('Locations & Branches') + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Stock location</th><th>Type</th><th>Branch</th><th class="r">Available serials</th></tr></thead><tbody>
 ${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${l.type}</td><td>${esc(br(l.branch).name)}</td><td class="r">${D.serials.filter(s => s.loc === l.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`;
 
@@ -1023,6 +1109,37 @@ document.addEventListener('click', e => {
   if (a === 'cust-new') return modal(`<h3>New customer</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Name</label><input id="cn"></div><div class="f"><label for="ct">Type</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="cp">Phone</label><input id="cp"></div><div class="f"><label for="cl">Credit limit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Payment terms (days)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
   if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer saved'); return render(); }
   if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; toast('Approval rules saved'); return render(); }
+  if (a === 'preq-new') {
+    if (!['ppic', 'pur'].includes(state.role)) return toast('Only Production Planning or Purchasing can raise purchase requests', true);
+    const m0 = d.mat || D.materials[0].id;
+    return modal(`<h3>New purchase request</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="rm">Material</label><select id="rm">${D.materials.map(m => `<option value="${m.id}" ${m.id === m0 ? 'selected' : ''}>${esc(m.name)} (${m.unit})</option>`).join('')}</select></div><div class="f"><label for="rq">Quantity</label><input id="rq" type="number" min="1" value="${Math.max(1, mat(m0).min - mat(m0).stock)}"></div><div class="f"><label for="rn">Needed by</label><input id="rn" type="date" value="${ds(addDays(today(), 14))}"></div><div class="f"><label for="rt">Note</label><input id="rt" placeholder="Optional"></div></div><div class="acts"><button class="btn g" data-act="preq-ok">Submit request</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'preq-ok') {
+    const q = +$('#rq').value || 0; if (q <= 0) return toast('Quantity must be greater than 0', true);
+    const r = {id: nextNo('preq', 'PR'), date: ds(today()), mat: $('#rm').value, qty: q, need: $('#rn').value || ds(addDays(today(), 14)), note: $('#rt').value.trim(), by: role().name, state: 'Requested', po: ''};
+    D.preqs.push(r); log(r.id, 'Purchase request submitted'); closeModal(); toast(`${r.id} submitted to Purchasing`); return go('preqs');
+  }
+  if (a === 'po-new') {
+    if (state.role !== 'pur') return toast('Only Purchasing can create purchase orders', true);
+    const r = d.pr ? D.preqs.find(x => x.id === d.pr) : null, m0 = r ? r.mat : D.materials[0].id;
+    return modal(`<h3>${r ? 'Create PO from ' + esc(r.id) : 'New purchase order'}</h3><input type="hidden" id="opr" value="${r ? esc(r.id) : ''}"><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="om">Material</label><select id="om" ${r ? 'disabled' : ''}>${D.materials.map(m => `<option value="${m.id}" ${m.id === m0 ? 'selected' : ''}>${esc(m.name)} (${m.unit})</option>`).join('')}</select></div><div class="f"><label for="os">Supplier</label><select id="os">${D.suppliers.map(s => `<option value="${s.id}" ${s.id === mat(m0).sup ? 'selected' : ''}>${esc(s.name)} (${esc(s.cat)})</option>`).join('')}</select></div><div class="f"><label for="oq">Quantity</label><input id="oq" type="number" min="1" value="${r ? r.qty : 100}"></div><div class="f"><label for="op">Unit price (Rp)</label><input id="op" type="number" min="0" value="${mat(m0).price}"></div></div><div class="acts"><button class="btn g" data-act="po-ok">Issue PO</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'po-ok') {
+    const r = D.preqs.find(x => x.id === $('#opr').value), q = +$('#oq').value || 0, pr = +$('#op').value || 0;
+    if (q <= 0 || pr <= 0) return toast('Quantity and unit price must be greater than 0', true);
+    const p = {id: nextNo('po', 'PO'), date: ds(today()), sup: $('#os').value, mat: r ? r.mat : $('#om').value, qty: q, price: pr, total: q * pr, pr: r ? r.id : '', state: 'Ordered', grn: '', bill: ''};
+    D.porders.push(p); if (r) { r.state = 'Ordered'; r.po = p.id; } log(p.id, `PO issued to ${sup(p.sup).name}`);
+    closeModal(); toast(`${p.id} issued to ${sup(p.sup).name}`); return go('porders');
+  }
+  if (a === 'po-receive') { if (state.role !== 'gudang') return toast('Only Inventory can receive goods', true); receivePO(D.porders.find(x => x.id === d.id)); return render(); }
+  if (a === 'po-bill') { if (state.role !== 'fin') return toast('Only Finance can record supplier bills', true); billPO(D.porders.find(x => x.id === d.id)); return render(); }
+  if (a === 'bill-pay') { if (state.role !== 'fin') return toast('Only Finance can pay supplier bills', true); payBill(D.bills.find(x => x.id === d.id)); return render(); }
+  if (a === 'sup-new') return modal(`<h3>New supplier</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="sn">Name</label><input id="sn"></div><div class="f"><label for="sc">Supplies</label><select id="sc"><option>Gold</option><option>Silver</option><option>Alloy</option><option>Gemstones</option><option>Other</option></select></div><div class="f"><label for="sp">Phone</label><input id="sp"></div><div class="f"><label for="st">Payment terms (days)</label><input id="st" type="number" min="0" value="30"></div></div><div class="acts"><button class="btn g" data-act="sup-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
+  if (a === 'sup-ok') {
+    const n = $('#sn').value.trim(); if (!n) return toast('Name is required', true);
+    D.suppliers.push({id: 'S' + pad(D.suppliers.length + 1, 3), name: n, cat: $('#sc').value, phone: $('#sp').value || '-', termin: +$('#st').value || 0});
+    closeModal(); toast('Supplier saved'); return render();
+  }
 });
 
 document.addEventListener('change', e => {
@@ -1050,7 +1167,7 @@ document.addEventListener('submit', e => {
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
+$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); seedPurchasing(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
@@ -1070,6 +1187,7 @@ $('#loginF').addEventListener('submit', e => {
 $('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
 D = load();
 if (!D || !D.serials) { D = seed(); seedHistory(); }
+if (!D.suppliers) seedPurchasing();
 const h = location.hash.slice(1);
 if (h) { const base = h.split('-')[0]; if (VIEWS_OK.has(h)) state.view = h; else if (['so', 'do', 'inv'].includes(base)) { const id = h.slice(base.length + 1); const coll = base === 'so' ? D.sos : base === 'do' ? D.dos : D.invoices; const f = coll.find(x => x.id.replace(/[^A-Za-z0-9]/g, '-') === id); if (f) { state.view = base; state.id = f.id; } } }
 let saved = null; try { saved = sessionStorage.getItem(SKEY) || localStorage.getItem(SKEY); } catch (e) {}
