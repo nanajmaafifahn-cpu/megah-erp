@@ -43,19 +43,19 @@ body:not(.out) #login{display:none}
 <section id="login">
   <div class="l">
     <div class="brand" style="font-size:20px"><i></i>PT Megah Abadi</div>
-    <div><h1>Sales Order Management PT Megah Abadi</h1><p style="margin-top:14px">Satu sistem untuk pesanan customer dan reseller, penjualan di Toko Pusat, cabang, dan event, pengiriman, hingga invoice dan AR realtime.</p></div>
-    <ul><li>Quotation, approval, dan reservasi stok</li><li>Kasir POS dengan scan barcode</li><li>Telusur FG ke histori SPK</li><li>Laporan stok produksi vs marketing</li></ul>
+    <div><h1>Sales Order Management PT Megah Abadi</h1><p style="margin-top:14px">One system for customer and reseller orders, sales at the Main Store, branches, and events, deliveries, all the way to real-time invoicing and AR.</p></div>
+    <ul><li>Quotations, approvals, and stock reservations</li><li>POS cashier with barcode scanning</li><li>Trace finished goods back to work order (SPK) history</li><li>Production vs. marketing stock reports</li></ul>
   </div>
   <div class="lr">
     <form id="loginF" autocomplete="off">
-      <h2 style="font-size:28px">Masuk</h2>
-      <p class="mut small" style="margin:0">Gunakan salah satu akun demo di bawah.</p>
+      <h2 style="font-size:28px">Sign in</h2>
+      <p class="mut small" style="margin:0">Use one of the demo accounts below.</p>
       <label for="lu">Username</label><input id="lu" autocapitalize="none">
       <label for="lp">Password</label><input id="lp" type="password">
       <div class="lerr" id="lerr" role="alert"></div>
-      <button class="btn p">Masuk</button>
+      <button class="btn p">Sign in</button>
       <div class="demo" id="demo"></div>
-      <p class="mut small" style="margin:0">Prototipe tugas besar ERP · akun dan data adalah contoh.</p>
+      <p class="mut small" style="margin:0">ERP course project prototype · all accounts and data are samples.</p>
     </form>
   </div>
 </section>
@@ -203,11 +203,11 @@ const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.classNam
 
 /* ================= master & seed data ================= */
 const ROLES = [
-  {id: 'sales', name: 'Rina – Sales HO', branch: 'HO', u: 'sales', pw: 'sales123'},
-  {id: 'sup', name: 'Budi – Supervisor Sales', branch: 'HO', u: 'supervisor', pw: 'super123'},
-  {id: 'kasir', name: 'Dewi – Kasir Toko Pusat', branch: 'TP', u: 'kasir', pw: 'kasir123'},
-  {id: 'gudang', name: 'Agus – Gudang Barang Jadi', branch: 'HO', u: 'gudang', pw: 'gudang123'},
-  {id: 'fin', name: 'Sari – Finance (AR)', branch: 'HO', u: 'finance', pw: 'finance123'},
+  {id: 'sales', name: 'Rina – Sales HO', en: 'Rina – Sales (HO)', branch: 'HO', u: 'sales', pw: 'sales123'},
+  {id: 'sup', name: 'Budi – Supervisor Sales', en: 'Budi – Sales Supervisor', branch: 'HO', u: 'supervisor', pw: 'super123'},
+  {id: 'kasir', name: 'Dewi – Kasir Toko Pusat', en: 'Dewi – Cashier, Main Store', branch: 'TP', u: 'kasir', pw: 'kasir123'},
+  {id: 'gudang', name: 'Agus – Gudang Barang Jadi', en: 'Agus – Finished Goods Warehouse', branch: 'HO', u: 'gudang', pw: 'gudang123'},
+  {id: 'fin', name: 'Sari – Finance (AR)', en: 'Sari – Finance (AR)', branch: 'HO', u: 'finance', pw: 'finance123'},
 ];
 const KEY = 'megah-erp-som-v1';
 
@@ -858,7 +858,7 @@ $('#reset').addEventListener('click', () => { D = seed(); seedHistory(); state.p
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
-$('#demo').innerHTML = '<b>Akun demo</b>' + ROLES.map(r => `<button type="button" data-demo="${r.id}"><span>${esc(r.name)}</span><span class="mut">${r.u} / ${r.pw}</span></button>`).join('');
+$('#demo').innerHTML = '<b>Demo accounts</b>' + ROLES.map(r => `<button type="button" data-demo="${r.id}"><span>${esc(r.en)}</span><span class="mut">${r.u} / ${r.pw}</span></button>`).join('');
 function startSession(r) {
   state.role = r.id; state.pos = null; state.draft = null;
   try { sessionStorage.setItem(SKEY, r.id); } catch (e) {}
@@ -869,7 +869,7 @@ function startSession(r) {
 $('#loginF').addEventListener('submit', e => {
   e.preventDefault(); e.stopPropagation();
   const r = ROLES.find(x => x.u === $('#lu').value.trim().toLowerCase() && x.pw === $('#lp').value);
-  if (!r) { $('#lerr').textContent = 'Username atau password salah.'; return; }
+  if (!r) { $('#lerr').textContent = 'Incorrect username or password.'; return; }
   $('#lerr').textContent = ''; $('#lp').value = ''; startSession(r);
 });
 $('#demo').addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (!b) return; const r = ROLES.find(x => x.id === b.dataset.demo); $('#lu').value = r.u; $('#lp').value = r.pw; $('#lp').focus(); });
