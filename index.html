@@ -579,14 +579,26 @@ const ICONS = {
   pur: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12L22 7H6.2"/>'};
 const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id === v || (m.sub || []).some(s => s[0] === v)) || MENUS[0];
 const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
+// which features each stakeholder sees; document detail pages (so/do/inv) open from links for everyone
+const ACCESS = {
+  sales: ['dashboard', 'quotations', 'orders', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'stock', 'trace', 'products'],
+  sup: ['dashboard', 'quotations', 'orders', 'approvals', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'stock', 'trace', 'aging'],
+  ppic: ['mto', 'spk', 'stock', 'trace', 'products', 'purchasing'],
+  gudang: ['stock', 'deliveries', 'trace', 'products', 'locations', 'mto', 'purchasing'],
+  fin: ['invoices', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'purchasing']};
+const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'invoices'};
+const can = v => ['so', 'do', 'inv', 'mto-form'].includes(v) || (ACCESS[state.role] || []).includes(v);
+const visMenus = () => MENUS.map(m => ({...m, sub: (m.sub || []).filter(([v]) => can(v))})).filter(m => m.sub.length);
+const sells = () => ['sales', 'sup'].includes(state.role);
 
 function go(view, id = null) { state.view = view; state.id = id; state.q = ''; if (view !== 'so') state.draft = null; const h = id ? `${view}-${String(id).replace(/[^A-Za-z0-9]/g, '-')}` : view; try { history.replaceState(null, '', '#' + h); } catch (e) {} render(); window.scrollTo(0, 0); }
 
 function renderNav() {
-  const cur = menuOf(state.view);
+  const menus = visMenus(), want = menuOf(state.view).id;
+  const cur = menus.find(m => m.id === want) || menus[0];
   const curV = VSUB[state.view] || state.view;
   const subs = m => (m.sub || []).map(([v, l]) => `<button data-v="${v}" class="${curV === v ? 'on' : ''}">${l}</button>`).join('');
-  $('#nav').innerHTML = MENUS.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}" aria-expanded="${m === cur}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m.id] || ''}</svg><span>${m.label}</span></button>${m === cur ? `<div class="subnav">${subs(m)}</div>` : ''}`).join('');
+  $('#nav').innerHTML = menus.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}" aria-expanded="${m === cur}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m.id] || ''}</svg><span>${m.label}</span></button>${m === cur ? `<div class="subnav">${subs(m)}</div>` : ''}`).join('');
   $('#sub').innerHTML = subs(cur);
   $('#sub').style.display = '';
 }
@@ -622,7 +634,7 @@ V.dashboard = () => {
   <div class="grid g4">
     <div class="card kpi hi"><div class="mut small">Sales this month</div><div class="n">${rp(sMonth)}</div><div class="small">Today ${rp(sToday)}</div></div>
     <div class="card kpi"><div class="mut small">Outstanding receivables (AR)</div><div class="n">${rp(ar)}</div><div class="small mut">${inv.filter(i => i.state !== 'Paid').length} open invoice(s)</div></div>
-    <div class="card kpi" style="cursor:pointer" data-go="approvals"><div class="mut small">SOs pending approval</div><div class="n">${waiting}</div><div class="small mut">Click to review</div></div>
+    <div class="card kpi" ${can('approvals') ? 'style="cursor:pointer" data-go="approvals"' : ''}><div class="mut small">SOs pending approval</div><div class="n">${waiting}</div><div class="small mut">${can('approvals') ? 'Click to review' : 'Awaiting supervisor'}</div></div>
     <div class="card kpi"><div class="mut small">Active deliveries & MTO</div><div class="n">${doOpen} DO · ${mtoAct} MTO</div><div class="small mut">Not yet completed</div></div>
   </div>
   <div class="grid g2" style="margin-top:14px">
@@ -645,7 +657,7 @@ const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open
 
 const soList = (title, filter) => {
   const rows = flt(D.sos.filter(filter), s => s.id + cust(s.cust).name + s.state + br(s.branch).name).reverse();
-  return CP(title, SR('Search number, customer, status…') + `<button class="btn p" data-new="so">+ New</button>`) +
+  return CP(title, SR('Search number, customer, status…') + (sells() ? `<button class="btn p" data-new="so">+ New</button>` : '')) +
   `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total</th><th>Status</th><th>Delivery</th><th>Invoice</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">No data yet.</td></tr>'}</tbody></table></div></div>`;
 };
 V.quotations = () => soList('Quotation', s => ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(s.state));
@@ -891,7 +903,7 @@ ${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${
 
 /* ================= render & events ================= */
 function render() {
-  if (!VIEWS_OK.has(state.view)) state.view = 'dashboard';
+  if (!VIEWS_OK.has(state.view) || !can(state.view)) { state.view = HOME[state.role] || 'dashboard'; state.id = null; try { history.replaceState(null, '', '#' + state.view); } catch (e) {} }
   renderNav();
   $('#app').innerHTML = (V[state.view] || V.dashboard)();
   const g = $('#soGrid'); if (g && innerWidth < 900) g.style.gridTemplateColumns = '1fr';
@@ -929,8 +941,9 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button,a,tr.click,.kpi[data-go]'); if (!t) return;
   if (t.tagName === 'A') e.preventDefault();
   const d = t.dataset;
-  if (d.m) { const m = MENUS.find(x => x.id === d.m); return go(m.sub ? m.sub[0][0] : m.id); }
+  if (d.m) { const m = visMenus().find(x => x.id === d.m); return m && go(m.sub[0][0]); }
   if (d.v) return go(d.v);
+  if ((d.go && !can(d.go)) || (d.trace && !can('trace'))) return toast(`Not available for the ${role().name} role`, true);
   if (d.go) { go(d.go); if (d.q) { state.q = d.q; render(); } return; }
   if (d.open) return go(d.open, d.id);
   if (d.trace) { state.view = 'trace'; state.q = d.trace; try { history.replaceState(null, '', '#trace'); } catch (er) {} return render(); }
@@ -1045,8 +1058,8 @@ function startSession(r) {
   state.role = r.id; state.pos = null; state.draft = null;
   try { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); ($('#remember').checked ? localStorage : sessionStorage).setItem(SKEY, r.id); } catch (e) {}
   document.body.classList.remove('out'); $('#uname').textContent = r.name;
-  const home = {ppic: 'mto', gudang: 'stock', fin: 'invoices', sup: 'approvals'}[r.id] || 'dashboard';
-  go(location.hash && state.view !== 'dashboard' ? state.view : home, state.id);
+  const home = HOME[r.id] || 'dashboard';
+  go(location.hash && state.view !== 'dashboard' && can(state.view) ? state.view : home, state.id);
 }
 $('#loginF').addEventListener('submit', e => {
   e.preventDefault(); e.stopPropagation();
