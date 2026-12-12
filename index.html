@@ -32,9 +32,6 @@ button{cursor:pointer}
 #login label{font-weight:600;font-size:14px}
 #login input{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;font-size:16px;width:100%}
 #login .btn{min-height:48px;font-size:16px}
-.demo{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;font-size:13px}
-.demo button{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-bottom:1px dashed var(--line);padding:8px 2px;text-align:left;min-height:40px;font-size:13px}
-.demo button:last-child{border-bottom:0}
 .lerr{color:var(--bad);font-size:14px;min-height:1.2em}
 body.out header,body.out .sub,body.out main,body.out footer{display:none}
 body:not(.out) #login{display:none}
@@ -49,12 +46,10 @@ body:not(.out) #login{display:none}
   <div class="lr">
     <form id="loginF" autocomplete="off">
       <h2 style="font-size:28px">Sign in</h2>
-      <p class="mut small" style="margin:0">Use one of the demo accounts below.</p>
       <label for="lu">Username</label><input id="lu" autocapitalize="none">
       <label for="lp">Password</label><input id="lp" type="password">
       <div class="lerr" id="lerr" role="alert"></div>
       <button class="btn p">Sign in</button>
-      <div class="demo" id="demo"></div>
       <p class="mut small" style="margin:0">ERP course project prototype · all accounts and data are samples.</p>
     </form>
   </div>
@@ -203,11 +198,11 @@ const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.classNam
 
 /* ================= master & seed data ================= */
 const ROLES = [
-  {id: 'sales', name: 'Rina – Sales HO', en: 'Rina – Sales (HO)', branch: 'HO', u: 'sales', pw: 'sales123'},
-  {id: 'sup', name: 'Budi – Supervisor Sales', en: 'Budi – Sales Supervisor', branch: 'HO', u: 'supervisor', pw: 'super123'},
-  {id: 'kasir', name: 'Dewi – Kasir Toko Pusat', en: 'Dewi – Cashier, Main Store', branch: 'TP', u: 'kasir', pw: 'kasir123'},
-  {id: 'gudang', name: 'Agus – Gudang Barang Jadi', en: 'Agus – Finished Goods Warehouse', branch: 'HO', u: 'gudang', pw: 'gudang123'},
-  {id: 'fin', name: 'Sari – Finance (AR)', en: 'Sari – Finance (AR)', branch: 'HO', u: 'finance', pw: 'finance123'},
+  {id: 'sales', name: 'Rina – Sales HO', branch: 'HO', u: 'sales', pw: 'sales123'},
+  {id: 'sup', name: 'Budi – Supervisor Sales', branch: 'HO', u: 'supervisor', pw: 'super123'},
+  {id: 'kasir', name: 'Dewi – Kasir Toko Pusat', branch: 'TP', u: 'kasir', pw: 'kasir123'},
+  {id: 'gudang', name: 'Agus – Gudang Barang Jadi', branch: 'HO', u: 'gudang', pw: 'gudang123'},
+  {id: 'fin', name: 'Sari – Finance (AR)', branch: 'HO', u: 'finance', pw: 'finance123'},
 ];
 const KEY = 'megah-erp-som-v1';
 
@@ -858,7 +853,6 @@ $('#reset').addEventListener('click', () => { D = seed(); seedHistory(); state.p
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
-$('#demo').innerHTML = '<b>Demo accounts</b>' + ROLES.map(r => `<button type="button" data-demo="${r.id}"><span>${esc(r.en)}</span><span class="mut">${r.u} / ${r.pw}</span></button>`).join('');
 function startSession(r) {
   state.role = r.id; state.pos = null; state.draft = null;
   try { sessionStorage.setItem(SKEY, r.id); } catch (e) {}
@@ -872,7 +866,6 @@ $('#loginF').addEventListener('submit', e => {
   if (!r) { $('#lerr').textContent = 'Incorrect username or password.'; return; }
   $('#lerr').textContent = ''; $('#lp').value = ''; startSession(r);
 });
-$('#demo').addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (!b) return; const r = ROLES.find(x => x.id === b.dataset.demo); $('#lu').value = r.u; $('#lp').value = r.pw; $('#lp').focus(); });
 $('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
 D = load();
 if (!D || !D.serials) { D = seed(); seedHistory(); }
