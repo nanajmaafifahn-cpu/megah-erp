@@ -6,13 +6,13 @@
 <title>Megah ERP – Sales Order Management</title>
 <meta name="claude:search" content="Prototipe aplikasi ERP modul Sales Order Management untuk perusahaan perhiasan emas dan perak, dengan data contoh. Pengguna membuat quotation dan sales order, mengecek stok realtime, menyetujui pesanan, mereservasi stok, meneruskan pesanan MTO ke produksi, memproses delivery order dengan scan serial, membuat invoice dan mencatat pembayaran, serta berjualan lewat kasir POS. Tampilannya mirip aplikasi ERP bisnis seperti SAP atau Odoo, dengan menu atas, daftar dokumen, form dengan statusbar, dashboard penjualan, dan laporan stok.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#0d0f0e);--card:light-dark(#fff,#171a19);--ink:light-dark(#111,#eceeed);--mut:light-dark(#5f6361,#a3a8a6);--line:light-dark(#e2e3e0,#2a2e2c);--mint:#b8f5d0;--mint2:light-dark(#0f7a45,#7fe0a8);--top:#0b0b0b;--warn:light-dark(#a35a00,#ffb65c);--bad:light-dark(#b42318,#ff8a80);--soft:light-dark(#f7f7f5,#1d201f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;line-height:1.1}
+h1,h2,h3{font-family:'Plus Jakarta Sans',Inter,sans-serif;margin:0;line-height:1.1}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--mint2);outline-offset:2px}
@@ -57,7 +57,7 @@ body:not(.out) #login{display:none}
 
 <style>
 header{background:var(--top);color:#fff;display:flex;align-items:center;gap:6px;padding:0 12px;min-height:52px;position:sticky;top:0;z-index:20;flex-wrap:wrap}
-.brand{font:700 18px 'Space Grotesk',sans-serif;display:flex;align-items:center;gap:8px;margin-right:10px;white-space:nowrap}
+.brand{font:700 18px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;gap:8px;margin-right:10px;white-space:nowrap}
 .brand i{width:22px;height:22px;border-radius:6px;background:var(--mint);display:inline-block}
 nav{display:flex;gap:2px;flex-wrap:wrap;flex:1}
 nav button{background:none;border:0;color:#d8dbd9;padding:14px 10px;font-size:14px;border-bottom:3px solid transparent}
@@ -73,14 +73,14 @@ nav button:hover{color:#fff}
 <header>
   <div class="brand"><i></i>PT Megah Abadi</div>
   <nav id="nav"></nav>
-  <div class="who"><span id="uname"></span><button id="logout" style="background:#1c1f1e;border:1px solid #333;color:#fff;border-radius:8px;padding:7px 12px;font-size:14px">Keluar</button></div>
+  <div class="who"><span id="uname"></span><button id="logout" class="logout">Keluar</button></div>
 </header>
 <div class="sub" id="sub"></div>
 
 <style>
 main{max-width:1320px;margin:0 auto;padding:16px}
 .cp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.crumb{font:600 20px 'Space Grotesk',sans-serif;flex:1}
+.crumb{font:600 20px 'Plus Jakarta Sans',sans-serif;flex:1}
 .crumb a{color:var(--mut);text-decoration:none;cursor:pointer}
 .btn{border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:9px;font-weight:600;font-size:14px;min-height:40px}
 .btn.p{background:var(--top);color:#fff;border-color:var(--top)}
@@ -105,7 +105,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
-.kpi .n{font:700 28px 'Space Grotesk',sans-serif;margin-top:4px}
+.kpi .n{font:700 28px 'Plus Jakarta Sans',sans-serif;margin-top:4px}
 .kpi.hi{background:var(--mint);color:#0b0b0b;border-color:var(--mint)}
 .kpi.hi .mut{color:#1f3a2b}
 .bar{display:grid;grid-template-columns:130px 1fr 110px;gap:10px;align-items:center;font-size:14px;padding:5px 0}
@@ -132,7 +132,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .f input,.f select,td input,td select,.inp{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 9px;font-size:16px;width:100%}
 td input,td select{font-size:14px;padding:6px 7px}
 td select[data-k=serial]{min-width:190px}td select[data-k=item]{min-width:170px}
-.docno{font:700 30px 'Space Grotesk',sans-serif;margin:4px 0 2px}
+.docno{font:700 30px 'Plus Jakarta Sans',sans-serif;margin:4px 0 2px}
 .alert{border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;border:1px solid var(--line)}
 .alert.w{background:color-mix(in srgb,#ffb65c 18%,var(--card))}
 .alert.b{background:color-mix(in srgb,#ff8a80 18%,var(--card))}
@@ -145,7 +145,7 @@ td select[data-k=serial]{min-width:190px}td select[data-k=item]{min-width:170px}
 .chat div{padding:7px 0;border-bottom:1px solid var(--line)}
 .tot{display:grid;justify-content:end;gap:4px;margin-top:10px;font-size:14px}
 .tot div{display:grid;grid-template-columns:160px 150px;text-align:right}
-.tot .big{font:700 20px 'Space Grotesk',sans-serif}
+.tot .big{font:700 20px 'Plus Jakarta Sans',sans-serif}
 .avail{font-size:12px;color:var(--mut)}
 .x{background:none;border:0;color:var(--bad);font-size:18px;padding:4px 8px}
 </style>
@@ -155,7 +155,7 @@ td select[data-k=serial]{min-width:190px}td select[data-k=item]{min-width:170px}
 @media(max-width:860px){.pos{grid-template-columns:1fr}}
 .prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
 .prod{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;text-align:left;min-height:110px}
-.prod .pic{height:44px;border-radius:8px;margin-bottom:8px;display:grid;place-items:center;font:700 13px 'Space Grotesk';background:var(--soft)}
+.prod .pic{height:44px;border-radius:8px;margin-bottom:8px;display:grid;place-items:center;font:700 13px 'Plus Jakarta Sans';background:var(--soft)}
 .prod b{display:block;font-size:13px;line-height:1.3}
 .prod span{font-size:12px;color:var(--mut)}
 .cart{display:flex;flex-direction:column;gap:10px}
@@ -176,6 +176,163 @@ td select[data-k=serial]{min-width:190px}td select[data-k=item]{min-width:170px}
 #toast.err{background:#b42318}
 footer{max-width:1320px;margin:0 auto;padding:6px 16px 30px;font-size:12px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
 footer button{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--mut)}
+</style>
+<style>
+/* ================= modern theme (overrides) ================= */
+:root{
+  --bg:light-dark(#f5f6f8,#0b0d10);--card:light-dark(#fff,#14171c);--ink:light-dark(#0f172a,#e8eaef);--mut:light-dark(#64748b,#98a2b3);
+  --line:light-dark(#e6e8ee,#252a33);--soft:light-dark(#f1f3f7,#1b1f26);--top:light-dark(#0f172a,#232833);
+  --gold:#d4ad55;--gold2:light-dark(#8a6514,#f0cf86);--goldsoft:light-dark(#faf3e3,#2a2414);
+  --mint:#bbf7d0;--mint2:light-dark(#15803d,#4ade80);
+  --side:#0e1116;--sidew:252px;
+  --sh1:0 1px 2px rgb(15 23 42/.04),0 1px 3px rgb(15 23 42/.06);
+  --sh2:0 10px 30px -12px rgb(15 23 42/.18),0 2px 6px rgb(15 23 42/.06);
+  --ring:0 0 0 4px color-mix(in srgb,var(--gold) 28%,transparent);
+}
+body{font-size:14.5px;-webkit-font-smoothing:antialiased;letter-spacing:-.003em}
+h1,h2,h3,.crumb,.docno,.kpi .n,.tot .big{letter-spacing:-.02em}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button{transition:background .15s,color .15s,border-color .15s,box-shadow .15s,transform .15s}
+
+/* ---- brand ---- */
+.brand{font-weight:800;font-size:17px;gap:10px}
+.brand i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#f6dc96 0%,#d4ad55 45%,#9c7424 100%);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 4px 12px -4px rgb(212 173 85/.6);position:relative}
+.brand i::after{content:"M";position:absolute;inset:0;display:grid;place-items:center;font:800 15px 'Plus Jakarta Sans',sans-serif;color:#2b1f05;font-style:normal}
+
+/* ---- login ---- */
+#login .l{background:radial-gradient(900px 500px at 0% 0%,rgb(212 173 85/.28),transparent 60%),radial-gradient(700px 500px at 100% 100%,rgb(99 102 241/.16),transparent 60%),#0b0e13;padding:56px 56px}
+#login .l h1{font-size:50px;font-weight:800;max-width:13ch;background:linear-gradient(180deg,#fff 30%,#e9d6a6);-webkit-background-clip:text;background-clip:text;color:transparent}
+#login .l p{color:#b8bfcc;font-size:16px}
+#login .l ul{list-style:none;padding:0;display:grid;gap:10px;color:#dfe3ea}
+#login .l li{display:flex;gap:10px;align-items:center}
+#login .l li::before{content:"";flex:none;width:20px;height:20px;border-radius:6px;background:rgb(212 173 85/.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0cf86' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat;border:1px solid rgb(212 173 85/.35)}
+#login .lr{background:var(--bg)}
+#login form{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px;box-shadow:var(--sh2);width:min(420px,100%);gap:10px}
+#login form h2{font-weight:800;margin-bottom:8px}
+#login label{font-size:13px;color:var(--mut);font-weight:600;margin-top:4px}
+#login input{border-radius:12px;padding:12px 14px;background:var(--soft);border-color:transparent}
+#login input:focus{outline:none;background:var(--card);border-color:var(--gold);box-shadow:var(--ring)}
+#login .btn{border-radius:12px;margin-top:4px}
+@media(max-width:760px){#login .l{padding:32px 22px}#login .l h1{font-size:34px}#login form{padding:24px}}
+
+/* ---- sidebar (desktop) ---- */
+header{background:var(--side);border-right:1px solid rgb(255 255 255/.06)}
+nav button{display:flex;align-items:center;gap:10px;border:0;border-radius:10px;color:#9aa3b2;font-weight:500}
+nav button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+nav button:hover{background:rgb(255 255 255/.05);color:#fff}
+nav button.on{background:linear-gradient(90deg,rgb(212 173 85/.2),rgb(212 173 85/.06));color:#f6dc96;box-shadow:inset 2px 0 0 var(--gold)}
+.logout{background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.1);color:#e5e7eb;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600}
+.logout:hover{background:rgb(255 255 255/.12)}
+@media(min-width:1000px){
+  body:not(.out){padding-left:var(--sidew)}
+  header{position:fixed;inset:0 auto 0 0;width:var(--sidew);flex-direction:column;align-items:stretch;flex-wrap:nowrap;padding:22px 14px 16px;gap:22px;overflow-y:auto}
+  header .brand{padding:0 8px}
+  nav{flex-direction:column;flex:1;gap:3px;flex-wrap:nowrap}
+  nav::before{content:"Menu";font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5d6676;padding:0 12px 6px}
+  nav button{padding:10px 12px;font-size:14px;text-align:left}
+  .who{flex-direction:column;align-items:stretch;gap:10px;padding:14px 8px 0;border-top:1px solid rgb(255 255 255/.08);color:#cbd2dc}
+  .who span{font-weight:600;font-size:13px;line-height:1.35}
+  .who span::before{content:"Masuk sebagai";display:block;font-size:11px;font-weight:500;color:#6b7383;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+}
+@media(max-width:999px){
+  header{position:sticky;top:0;padding:8px 14px;gap:10px;border-right:0}
+  nav{flex-wrap:nowrap;overflow-x:auto;order:3;flex-basis:100%;scrollbar-width:none}
+  nav button{flex:none;padding:8px 12px;font-size:13.5px}
+  .who{margin-left:auto}
+}
+
+/* ---- sub tabs ---- */
+.sub{position:sticky;top:0;z-index:15;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);padding:12px 28px;gap:6px}
+.sub button{padding:7px 14px;border-radius:99px;font-weight:500;color:var(--mut);font-size:13.5px}
+.sub button:hover{color:var(--ink);background:var(--soft)}
+.sub button.on{background:var(--ink);color:var(--bg);font-weight:600;box-shadow:var(--sh1)}
+@media(max-width:999px){.sub{top:auto;position:static;padding:10px 14px;overflow-x:auto;flex-wrap:nowrap}.sub button{flex:none}}
+
+/* ---- layout & surfaces ---- */
+main{max-width:1380px;padding:26px 28px}
+@media(max-width:600px){main{padding:18px 14px}}
+.cp{margin-bottom:18px}
+.crumb{font-size:24px;font-weight:800}
+.crumb a{font-weight:600;color:var(--mut)}.crumb a:hover{color:var(--gold2)}
+.card{border-radius:16px;padding:20px;box-shadow:var(--sh1);border-color:var(--line)}
+.grid{gap:16px}
+.kpi{position:relative;overflow:hidden}
+.kpi .n{font-size:28px;font-weight:800;margin-top:6px}
+.kpi.hi{background:radial-gradient(400px 200px at 100% 0%,rgb(212 173 85/.35),transparent 70%),linear-gradient(135deg,#111827,#1f1a10);color:#fff;border-color:transparent;box-shadow:var(--sh2)}
+.kpi.hi .mut{color:#c9c2ad}.kpi.hi .n{color:#f6dc96}
+.kpi[data-go]{cursor:pointer}.kpi[data-go]:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
+.bar .t{height:10px;border-radius:99px}
+.bar .t i{border-radius:99px;background:linear-gradient(90deg,#334155,#0f172a)}
+:root[data-theme=dark] .bar .t i{background:linear-gradient(90deg,#94a3b8,#e2e8f0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bar .t i{background:linear-gradient(90deg,#94a3b8,#e2e8f0)}}
+.bar .t i.m{background:linear-gradient(90deg,#f0cf86,#c9982f)!important}
+.crumb{flex:1 1 auto}
+@media(max-width:600px){.crumb{flex-basis:100%}.cp .search{flex:1;width:auto}}
+
+/* ---- buttons & inputs ---- */
+.btn{border-radius:10px;padding:9px 16px;box-shadow:var(--sh1);font-size:13.5px}
+.btn:hover:not(:disabled){border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.p,:root[data-theme=dark] .btn.p{background:var(--top);color:#fff;border-color:var(--top)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.p{background:linear-gradient(180deg,#f0cf86,#d4ad55);color:#1d1504;border-color:#d4ad55}}
+:root[data-theme=dark] .btn.p{background:linear-gradient(180deg,#f0cf86,#d4ad55);color:#1d1504;border-color:#d4ad55}
+.btn.p:hover:not(:disabled){filter:brightness(1.15)}
+.btn.g{background:#15803d;color:#fff;border-color:#15803d}
+.btn.g:hover:not(:disabled){background:#166534}
+.btn.d:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 8%,var(--card));border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.search,.f input,.f select,td input,td select,.inp,.scan input{border-radius:10px;border-color:var(--line);transition:border-color .15s,box-shadow .15s}
+.search{padding:9px 14px 9px 36px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") 12px center/16px no-repeat;box-shadow:var(--sh1)}
+.search:focus,.f input:focus,.f select:focus,td input:focus,td select:focus,.inp:focus,.scan input:focus{outline:none;border-color:var(--gold);box-shadow:var(--ring)}
+.scan input{border:1.5px solid var(--ink)}
+
+/* ---- tables ---- */
+table{font-size:13.5px}
+th{background:var(--soft);color:var(--mut);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;border-bottom:1px solid var(--line)}
+th:first-child{border-top-left-radius:10px}th:last-child{border-top-right-radius:10px}
+td{padding:11px 12px;border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+tbody tr:last-child td{border-bottom:0}
+tr.click:hover td{background:var(--goldsoft)}
+
+/* ---- tags & alerts ---- */
+.tag{padding:3px 10px;font-size:11.5px;border:0;background:var(--soft);color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+.tag.ok{background:light-dark(#dcfce7,#0f2a1a);color:light-dark(#166534,#86efac)}
+.tag.w{background:light-dark(#fef3c7,#2b2008);color:light-dark(#92400e,#fcd34d)}
+.tag.b{background:light-dark(#fee2e2,#2c1010);color:light-dark(#991b1b,#fca5a5)}
+.tag.i{background:light-dark(#dbeafe,#0f1d33);color:light-dark(#1e40af,#93c5fd)}
+.alert{border-radius:12px;padding:12px 14px;border-width:1px 1px 1px 4px}
+.alert.w{background:light-dark(#fffbeb,#211a08);border-color:light-dark(#fde68a,#4a3a10) light-dark(#fde68a,#4a3a10) light-dark(#fde68a,#4a3a10) #f59e0b}
+.alert.b{background:light-dark(#fef2f2,#241010);border-color:light-dark(#fecaca,#4a1d1d) light-dark(#fecaca,#4a1d1d) light-dark(#fecaca,#4a1d1d) #ef4444}
+.alert.ok{background:light-dark(#f0fdf4,#0d2016);border-color:light-dark(#bbf7d0,#1d4a2e) light-dark(#bbf7d0,#1d4a2e) light-dark(#bbf7d0,#1d4a2e) #22c55e}
+
+/* ---- document form ---- */
+.status{border-radius:99px;box-shadow:var(--sh1);padding:3px;gap:2px;border-color:var(--line)}
+.status span{border:0;border-radius:99px;padding:6px 14px;font-weight:500}
+.status span.on{background:var(--top);color:#fff;box-shadow:var(--sh1)}
+.smart button{border-radius:12px;padding:8px 14px;box-shadow:var(--sh1)}
+.smart button:hover{border-color:var(--gold);background:var(--goldsoft)}
+.smart b{font-weight:700}
+.docno{font-size:32px;font-weight:800}
+.f{border-bottom-style:solid;border-bottom-color:color-mix(in srgb,var(--line) 60%,transparent)}
+.f label{color:var(--mut);font-weight:600}
+.tl li.d::before{background:var(--gold);box-shadow:0 0 0 3px var(--goldsoft)}
+.tot .big{font-weight:800;color:var(--ink)}
+
+/* ---- POS ---- */
+.prod{border-radius:14px;padding:12px;box-shadow:var(--sh1)}
+.prod:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--sh2)}
+.prod .pic{height:56px;border-radius:10px;background:linear-gradient(135deg,var(--goldsoft),var(--soft));color:var(--gold2);font-weight:800}
+.pay button{border-radius:10px;font-weight:600}
+.pay button.on{background:var(--top);color:#fff;border-color:var(--top)}
+
+/* ---- overlays ---- */
+.modal{background:rgb(15 23 42/.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.modal .box{border-radius:20px;padding:24px;box-shadow:0 30px 60px -20px rgb(0 0 0/.35);border:1px solid var(--line)}
+.modal h3{font-weight:800}
+#toast{border-radius:12px;padding:12px 18px;box-shadow:var(--sh2);font-weight:500}
+footer{max-width:1380px;padding:8px 28px 32px}
+footer button{border-radius:99px;padding:6px 14px}
+footer button:hover{color:var(--ink);border-color:var(--ink)}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div id="toast" role="status"></div>
@@ -397,6 +554,14 @@ const MENUS = [
   {id: 'rep', label: 'Laporan', sub: [['stock', 'Stok Produksi vs Marketing'], ['trace', 'Telusur Serial FG'], ['salesrep', 'Analisis Penjualan']]},
   {id: 'cfg', label: 'Konfigurasi', sub: [['products', 'Produk FG'], ['pricelist', 'Pricelist'], ['rules', 'Aturan Approval'], ['locations', 'Lokasi & Cabang']]}];
 const VMAP = {so: 'sales', do: 'ops', inv: 'fin'};
+const ICONS = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  sales: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
+  pos: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  ops: '<path d="M2 6h12v10H2z"/><path d="M14 9h4l4 4v3h-8"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  fin: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  rep: '<path d="M3 21h18M6 17v-6M11 17V5M16 17v-9M21 17v-3"/>',
+  cfg: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
 const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id === v || (m.sub || []).some(s => s[0] === v)) || MENUS[0];
 const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
 
@@ -404,7 +569,7 @@ function go(view, id = null) { state.view = view; state.id = id; state.q = ''; i
 
 function renderNav() {
   const cur = menuOf(state.view);
-  $('#nav').innerHTML = MENUS.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}">${m.label}</button>`).join('');
+  $('#nav').innerHTML = MENUS.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m.id] || ''}</svg><span>${m.label}</span></button>`).join('');
   $('#sub').innerHTML = (cur.sub || []).map(([v, l]) => `<button data-v="${v}" class="${state.view === v ? 'on' : ''}">${l}</button>`).join('') || '<span class="mut small" style="padding:8px 4px">Ringkasan Sales Order Management</span>';
   $('#sub').style.display = '';
 }
