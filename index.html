@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#13295a">
-<meta name="claude:search" content="ERP prototype for the Sales Order Management module of a gold and silver jewelry company, with sample data. Users create quotations and sales orders, check real-time stock, approve orders, reserve stock, forward MTO orders to production, process delivery orders with serial scanning, issue invoices and record payments, and sell through a POS cashier. It looks like a business ERP application, with side navigation, document lists, forms with a status bar, a sales dashboard and stock reports.">
+<meta name="claude:search" content="ERP prototype for the Sales Order Management module of a gold and silver jewelry company, with sample data. It follows the SAP order-to-cash cycle: inquiries, quotations and sales orders with their own numbers and sales areas, availability and credit checks, PPN, requested delivery dates, a delivery due list with partial and combined deliveries, serial-scan picking, post goods issue, a billing due list with collective billing, credit and debit memos, pro forma invoices and cancellations, automatic journal entries with a trial balance, and a document flow view. MTO orders go to production, and a POS cashier sells from store displays. It looks like a business ERP application, with side navigation, document lists, forms with a status bar, a sales dashboard and stock reports.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -349,6 +349,7 @@ tr.click:hover td{background:var(--goldsoft)}
 /* ---- overlays ---- */
 .modal{background:rgb(15 23 42/.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .modal .box{border-radius:20px;padding:24px;box-shadow:0 30px 60px -20px rgb(0 0 0/.35);border:1px solid var(--line)}
+.modal .box.wide{width:min(940px,100%)}
 .modal h3{font-weight:800}
 #toast{border-radius:12px;padding:12px 18px;box-shadow:var(--sh2);font-weight:500}
 footer{max-width:1380px;padding:8px 28px 32px}
@@ -389,7 +390,7 @@ const ROLES = [
   {id: 'fin', name: 'Finance', branch: 'HO', u: 'finance', pw: 'finance123'},
   {id: 'pur', name: 'Purchasing', branch: 'HO', u: 'purchasing', pw: 'purchasing123'},
 ];
-const KEY = 'megah-erp-som-v2';
+const KEY = 'megah-erp-som-v3';
 
 function seed() {
   const D = {seq: {}, logs: []};
@@ -407,7 +408,23 @@ function seed() {
   D.pricelists = [
     {id: 'RET', name: 'Retail Price', tipe: 'Retail', g: {'24K': 1450000, '22K': 1330000, '18K': 1090000, '17K': 1030000, 'Silver 925': 21000}},
     {id: 'RES', name: 'Reseller Price', tipe: 'Reseller', g: {'24K': 1395000, '22K': 1280000, '18K': 1045000, '17K': 985000, 'Silver 925': 18500}}];
-  D.rules = {maxNoApproval: 50000000, maxDisc: 5, creditBlock: true};
+  D.rules = {maxNoApproval: 50000000, maxDisc: 5, creditBlock: true, ppn: 11, leadDays: 7, autoDlv: false};
+  // SAP-style organizational structure: company code > sales organization > distribution channel / division
+  D.org = {cc: {id: '1000', name: 'PT Megah Abadi', cur: 'IDR'},
+    sorg: [{id: '1000', name: 'Sales Org Indonesia', cc: '1000'}],
+    dch: [{id: '10', name: 'Retail (store & walk-in)'}, {id: '20', name: 'Reseller / wholesale'}, {id: '30', name: 'Exhibition / event'}],
+    div: [{id: '00', name: 'Cross-division'}, {id: '01', name: 'Gold jewelry'}, {id: '02', name: 'Silver jewelry'}]};
+  D.shipPts = [{id: '1000', name: 'Shipping Point Jakarta HO', branch: 'HO'}, {id: '1100', name: 'Shipping Point Main Store', branch: 'TP'},
+    {id: '1200', name: 'Shipping Point Bandung', branch: 'CB'}, {id: '1300', name: 'Shipping Point Surabaya', branch: 'CS'}];
+  // standard cost per gram (material + labour), used to value goods issues
+  D.stdCost = {'24K': 1290000, '22K': 1180000, '18K': 960000, '17K': 905000, 'Silver 925': 15500};
+  D.coa = [
+    {id: '1110', name: 'Cash on hand', type: 'Asset'}, {id: '1120', name: 'Bank', type: 'Asset'}, {id: '1130', name: 'Cash clearing (EDC)', type: 'Asset'},
+    {id: '1200', name: 'Accounts receivable – customers', type: 'Asset'}, {id: '1310', name: 'Finished goods inventory', type: 'Asset'},
+    {id: '2110', name: 'Output VAT (PPN Keluaran)', type: 'Liability'},
+    {id: '4100', name: 'Sales revenue', type: 'Revenue'}, {id: '4150', name: 'Sales deductions (discounts)', type: 'Revenue'}, {id: '4160', name: 'Sales returns & allowances', type: 'Revenue'},
+    {id: '5100', name: 'Cost of goods sold', type: 'Expense'}, {id: '5200', name: 'Free-of-charge deliveries expense', type: 'Expense'}];
+  D.journals = []; D.gis = []; D.memos = []; D.proformas = [];
   D.customers = [
     {id: 'C001', name: 'Walk-in Customer', tipe: 'Retail', phone: '-', limit: 0, termin: 0, branch: 'TP'},
     {id: 'C002', name: 'Toko Mas Sinar Jaya', tipe: 'Reseller', phone: '0812-2233-4410', limit: 250000000, termin: 30, branch: 'HO'},
@@ -460,36 +477,97 @@ const plFor = c => D.pricelists.find(p => p.tipe === (cust(c).tipe || 'Retail'))
 const pricePerGram = (plId, kadar) => (D.pricelists.find(p => p.id === plId) || D.pricelists[0]).g[kadar] || 0;
 const lineCalc = (l, plId) => { const it = item(l.item); const base = (+l.berat || 0) * pricePerGram(plId, it.kadar) + (+it.ongkos || 0) * (+l.qty || 1); return {base, sub: base * (1 - (+l.disc || 0) / 100)}; };
 const soTotal = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
-const arOpen = cid => D.invoices.filter(i => i.cust === cid && i.state !== 'Paid').reduce((a, i) => a + i.total - i.paid, 0);
+const bal = i => i.total - i.paid - (i.credit || 0);
+const live = i => i.state !== 'Cancelled';
+const arOpen = cid => D.invoices.filter(i => i.cust === cid && live(i)).reduce((a, i) => a + Math.max(0, bal(i)), 0);
 const availBy = itemId => { const m = {}; D.serials.filter(s => s.item === itemId && s.status === 'Available').forEach(s => m[s.loc] = (m[s.loc] || 0) + 1); return m; };
+
+/* ---------- sales document types, tax, org structure, accounting ---------- */
+const KIND = {INQ: 'Inquiry', QUO: 'Quotation', SO: 'Sales Order'};
+const KLIST = {INQ: 'inquiries', QUO: 'quotations', SO: 'orders'};
+const KNUM = {INQ: ['inq', 'IN'], QUO: ['quo', 'QT'], SO: ['so', 'SO']};
+const kindOf = s => (s && s.kind) || 'SO';
+const SALE_LOCS = ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'];
+const taxOf = net => Math.round((+net || 0) * (+D.rules.ppn || 0) / 100);
+const soTax = so => taxOf(soTotal(so));
+const soGross = so => Math.round(soTotal(so)) + soTax(so);
+const soBase = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0);
+const custDch = c => cust(c).dch || (cust(c).tipe === 'Reseller' ? '20' : '10');
+const plForDch = dch => dch === '20' ? 'RES' : 'RET';
+const shipFor = b => (D.shipPts.find(p => p.branch === b) || D.shipPts[0]).id;
+const shp = id => D.shipPts.find(p => p.id === id) || {name: id || '–'};
+const orgName = (k, id) => ((D.org[k] || []).find(x => x.id === id) || {}).name || id || '–';
+const salesArea = so => `${so.sorg || '1000'} / ${so.dch || custDch(so.cust)} / ${so.div || '00'}`;
+const costOf = s => Math.round((+s.berat || 0) * (D.stdCost[s.kadar] || 0));
+const accName = a => (D.coa.find(x => x.id === a) || {}).name || a;
+const PAYACC = {Cash: '1110', Transfer: '1120', Giro: '1120', EDC: '1130'};
+const doc = id => D.sos.find(x => x.id === id);
+const dlv = id => D.dos.find(x => x.id === id);
+const invOf = id => D.invoices.find(x => x.id === id);
+const at0 = at => at ? new Date(at) : today();
+// post a balanced accounting document (amounts are whole rupiah)
+function post(ref, at, text, lines) {
+  const L = lines.map(l => ({acc: l.acc, dr: Math.round(l.dr || 0), cr: Math.round(l.cr || 0)})).filter(l => l.dr || l.cr);
+  if (!L.length) return null;
+  const je = {id: nextNo('je', 'JE'), cc: D.org.cc.id, date: ds(at0(at)), ref, text, lines: L, user: role().name};
+  D.journals.push(je); return je;
+}
+const setInvState = i => { if (!live(i)) return; const b = bal(i); i.state = b <= 1 ? 'Paid' : (i.paid || i.credit) ? 'Partial' : 'Unpaid'; };
+// confirmed delivery date: the requested date, pushed back while MTO production is still open
+const confDate = so => { const r = so.reqDate || so.date; const mto = D.prs.filter(p => p.so === so.id && p.state !== 'Production Done').map(p => p.need); return [r, ...mto].sort().pop(); };
+const openLines = so => so.lines.map((l, i) => ({so, l, i})).filter(x => x.l.serial && !x.l.do);
+const doNet = d => d.lines.reduce((a, dl) => { const so = doc(dl.so); return a + (so && dl.li >= 0 ? Math.round(lineCalc(so.lines[dl.li], so.pl).sub) : 0); }, 0);
+// revenue rows (net of PPN): live invoices and debit memos, minus credit memos
+const salesRows = () => [
+  ...D.invoices.filter(live).map(i => ({date: i.date, cust: i.cust, net: i.net ?? i.total, so: i.so, pos: i.pos, lines: i.lines})),
+  ...D.memos.map(m => { const i = invOf(m.inv) || {}; return {date: m.date, cust: m.cust, net: -m.net, so: i.so, pos: i.pos, lines: m.lines.map(l => ({...l, sub: -l.sub}))}; })];
+const rowBranch = r => r.so ? (doc(r.so) || {}).branch : (D.posOrders.find(p => p.id === r.pos) || {}).branch;
+const catOf = l => item(l.item).cat || 'Other charges';
 
 /* ---------- historical demo transactions so dashboard is alive ---------- */
 function seedHistory() {
   const saved = state.role; state.role = 'sales';
   const used = new Set();
   const pick = (itemId, locs) => { const f = D.serials.find(s => s.item === itemId && s.status === 'Available' && locs.includes(s.loc) && !used.has(s.id)); if (f) used.add(f.id); return f; };
-  const mkSO = (c, b, days, lines, opts = {}) => {
-    const so = {id: nextNo('so', 'SO'), cust: c, branch: b, pl: plFor(c).id, date: ds(addDays(today(), -days)), user: ROLES[0].name, state: 'Draft', lines: [], approvedBy: '', note: ''};
+  const mk = (kind, c, b, days, lines, opts = {}) => {
+    const dch = custDch(c), d0 = addDays(today(), -days);
+    const so = {id: nextNo(...KNUM[kind]), kind, cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(d0, D.rules.leadDays)), po: opts.po || '', pl: plForDch(dch), date: ds(d0), user: ROLES[0].name, state: kind === 'INQ' ? 'Open' : 'Draft', lines: [], ref: '', approvedBy: '', note: opts.note || ''};
     lines.forEach(([it, disc]) => { const s = pick(it, ['WFG', 'L-TP', 'L-CB', 'L-CS']); if (s) so.lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: disc || 0}); });
-    D.sos.push(so); log(so.id, 'Sales order created');
-    if (opts.state === 'Draft') return so;
-    if (opts.state === 'Pending Approval') { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: total exceeds limit'); return so; }
-    confirmSO(so, true);
-    if (opts.deliver) { const dd = D.dos.find(d => d.so === so.id); if (dd) { dd.lines.forEach(l => l.ok = true); validateDO(dd, true); } }
-    if (opts.pay) { const inv = D.invoices.find(i => i.so === so.id); if (inv) payInvoice(inv, inv.total, 'Transfer', true); }
+    D.sos.push(so); log(so.id, `${KIND[kind]} created`); return so;
+  };
+  // full chain: inquiry > quotation > sales order > delivery > goods issue > invoice > payment
+  const chain = (c, b, days, lines, opts = {}) => {
+    const d0 = addDays(today(), -days), inq = opts.inq ? mk('INQ', c, b, days + 2, lines) : null;
+    let quo;
+    if (inq) { quo = copyDoc(inq, 'QUO', addDays(today(), -days - 1)); inq.state = 'Quoted'; }
+    else quo = mk('QUO', c, b, days + 1, lines);
+    quo.state = 'Quotation Sent';
+    const so = copyDoc(quo, 'SO', d0); quo.state = 'Ordered'; so.po = opts.po || `PO-${c}-${pad(days, 2)}`;
+    if (opts.pending) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: total exceeds limit'); return so; }
+    so.approvedBy = opts.appr ? 'Sales Supervisor' : ''; confirmSO(so, true, d0);
+    if (!opts.deliver) return so;
+    const idx = opts.partial ? [0] : so.lines.map((_, i) => i);
+    const d = createDelivery({type: 'Standard', cust: c, shipPt: so.shipPt, refs: idx.map(i => ({so, i})), at: addDays(d0, 1)}, true);
+    d.lines.forEach(l => l.ok = true); d.state = 'Picked'; postGI(d, addDays(d0, 1), true);
+    if (!opts.bill) return so;
+    const inv = createInvoice([d], addDays(d0, 1), true);
+    if (opts.pay) payInvoice(inv, opts.pay === 'part' ? Math.round(inv.total / 2) : inv.total, 'Transfer', true, addDays(d0, 3));
     return so;
   };
-  mkSO('C002', 'HO', 24, [['FG-KL17-01'], ['FG-GL18-01', 2]], {deliver: true, pay: true});
-  mkSO('C003', 'HO', 18, [['FG-CC18-01'], ['FG-AT18-01']], {deliver: true, pay: true});
-  mkSO('C004', 'CB', 9, [['FG-GL17-02'], ['FG-LT22-01']], {deliver: true});
-  mkSO('C002', 'HO', 4, [['FG-KL24-02'], ['FG-CC22-02']], {deliver: true});
-  mkSO('C003', 'HO', 2, [['FG-GL18-01'], ['FG-KL17-01'], ['FG-KL24-02'], ['FG-GL18-01'], ['FG-KL17-01']], {state: 'Pending Approval'});
-  mkSO('C005', 'TP', 1, [['FG-CC18-01']], {});
-  mkSO('C006', 'CS', 0, [['FG-AT18-01']], {state: 'Draft'});
+  chain('C002', 'HO', 24, [['FG-KL17-01'], ['FG-GL18-01', 2]], {inq: true, deliver: true, bill: true, pay: true});
+  chain('C003', 'HO', 18, [['FG-CC18-01'], ['FG-AT18-01']], {deliver: true, bill: true, pay: true});
+  const s3 = chain('C004', 'CB', 9, [['FG-GL17-02'], ['FG-LT22-01']], {deliver: true, bill: true, partial: true, pay: 'part'});
+  const i3 = D.invoices.find(i => i.so === s3.id);
+  if (i3) creditMemo(i3, [0], 5, 'Price complaint / damaged goods', false, addDays(today(), -6), true);
+  chain('C002', 'HO', 4, [['FG-KL24-02'], ['FG-CC22-02']], {deliver: true});
+  chain('C003', 'HO', 2, [['FG-GL18-01'], ['FG-KL17-01'], ['FG-KL24-02'], ['FG-GL18-01'], ['FG-KL17-01']], {pending: true});
+  chain('C005', 'TP', 1, [['FG-CC18-01']], {});
+  mk('QUO', 'C006', 'CS', 0, [['FG-AT18-01']]);
+  const inq = mk('INQ', 'C004', 'CB', 0, [['FG-KL24-02']], {note: 'Customer asked by phone for a 24K pendant necklace'});
   // MTO example
-  const mto = {id: nextNo('so', 'SO'), cust: 'C002', branch: 'HO', pl: 'RES', date: ds(addDays(today(), -3)), user: ROLES[0].name, state: 'Draft', approvedBy: '', note: 'Custom design with initials "SJ"',
+  const mto = {id: nextNo('so', 'SO'), kind: 'SO', cust: 'C002', branch: 'HO', sorg: '1000', dch: '20', div: '01', shipPt: '1000', reqDate: ds(addDays(today(), 25)), po: 'PO-SJ-CUSTOM', pl: 'RES', date: ds(addDays(today(), -3)), user: ROLES[0].name, state: 'Draft', ref: '', approvedBy: '', note: 'Custom design with initials "SJ"',
     lines: [{item: 'FG-LT22-01', serial: '', berat: 3.0, qty: 1, disc: 0, mto: true}]};
-  D.sos.push(mto); log(mto.id, 'Sales order created (custom design)'); confirmSO(mto, true);
+  D.sos.push(mto); log(mto.id, 'Sales order created (custom design)'); confirmSO(mto, true, addDays(today(), -3));
   // POS history
   [['TP', 6, ['FG-CC22-02']], ['CB', 5, ['FG-CP92-01', 'FG-GP92-02']], ['CS', 3, ['FG-GL17-02']], ['TP', 2, ['FG-AT18-01']], ['EV', 1, ['FG-CP92-01']], ['CB', 0, ['FG-GP92-02']]].forEach(([b, days, its]) => {
     const l = D.locations.find(x => x.branch === b && x.type === 'Marketing');
@@ -501,72 +579,184 @@ function seedHistory() {
 
 /* ================= business logic ================= */
 function checkSO(so) {
-  const total = soTotal(so), c = cust(so.cust), issues = [];
-  if (!so.lines.length) issues.push({lvl: 'b', msg: 'Sales order has no item lines yet.'});
+  const k = kindOf(so), net = soTotal(so), c = cust(so.cust), issues = [];
+  if (!so.lines.length) issues.push({lvl: 'b', msg: `${KIND[k]} has no item lines yet.`});
+  if (k === 'INQ') return issues;
   so.lines.forEach((l, i) => { if (!l.serial && !l.mto) issues.push({lvl: 'b', msg: `Line ${i + 1}: select an FG serial or mark it as MTO.`}); });
   const maxD = Math.max(0, ...so.lines.map(l => +l.disc || 0));
   if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Discount ${maxD}% exceeds the ${D.rules.maxDisc}% limit: supervisor approval required.`});
-  if (total > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Total ${rp(total)} exceeds the ${rp(D.rules.maxNoApproval)} limit: supervisor approval required.`});
-  if (c.limit > 0) { const open = arOpen(so.cust); if (open + total > c.limit) issues.push({lvl: 'w', appr: true, msg: `Credit limit exceeded: outstanding AR ${rp(open)} + order ${rp(total)} > limit ${rp(c.limit)}.`}); }
+  if (net > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Net value ${rp(net)} exceeds the ${rp(D.rules.maxNoApproval)} limit: supervisor approval required.`});
+  if (c.limit > 0) {
+    const open = arOpen(so.cust), g = soGross(so);
+    if (open + g > c.limit) issues.push(D.rules.creditBlock
+      ? {lvl: 'w', appr: true, msg: `Credit block: outstanding AR ${rp(open)} + order ${rp(g)} incl. PPN > limit ${rp(c.limit)}. The supervisor must release the order.`}
+      : {lvl: 'w', msg: `Credit limit warning: outstanding AR ${rp(open)} + order ${rp(g)} incl. PPN > limit ${rp(c.limit)}.`});
+  }
+  const mtoDate = ds(addDays(today(), 21));
+  if (so.lines.some(l => l.mto) && (so.reqDate || '') < mtoDate) issues.push({lvl: 'w', msg: `Requested delivery date ${fmtD(so.reqDate)} cannot be met for MTO lines: earliest confirmed date is ${fmtD(mtoDate)}.`});
+  if (so.reqDate && so.reqDate < ds(today()) && ['Draft', 'Quotation Sent', 'Rejected'].includes(so.state)) issues.push({lvl: 'w', msg: 'The requested delivery date is in the past.'});
   return issues;
 }
 
-function confirmSO(so, silent) {
-  // reserve serials, create MTO requests, create DO
+// copy a preceding document (inquiry > quotation > sales order) into a new one with its own number
+function copyDoc(src, kind, at) {
+  const n = JSON.parse(JSON.stringify(src));
+  Object.assign(n, {id: nextNo(...KNUM[kind]), kind, ref: src.id, date: ds(at0(at)), user: role().name, state: 'Draft', approvedBy: ''});
+  delete n.confirmed;
+  n.lines = n.lines.map(l => {
+    delete l.do; delete l.inv;
+    if (l.serial) { const s = ser(l.serial); if (!s || s.status !== 'Available') { const alt = D.serials.find(x => x.item === l.item && x.status === 'Available' && !n.lines.some(y => y.serial === x.id) && SALE_LOCS.includes(x.loc)); if (alt) { l.serial = alt.id; l.berat = alt.berat; } else { l.serial = ''; l.mto = true; } } }
+    return l;
+  });
+  D.sos.push(n); log(n.id, `${KIND[kind]} created with reference to ${KIND[kindOf(src)]} ${src.id}`); log(src.id, `${KIND[kind]} ${n.id} created from this document`);
+  return n;
+}
+
+// run the SAP checks on a sales order: blocking errors, approval / credit block, or confirm
+function submitSO(so) {
+  const iss = checkSO(so);
+  if (iss.some(i => i.lvl === 'b')) { toast(iss.find(i => i.lvl === 'b').msg, true); return false; }
+  if (iss.some(i => i.appr)) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: ' + iss.filter(i => i.appr).map(i => i.msg).join(' ')); toast('Supervisor approval required: SO added to the approval queue'); return true; }
+  confirmSO(so); return true;
+}
+
+function confirmSO(so, silent, at) {
+  // reserve serials, transfer MTO requirements to production planning
   so.lines.forEach(l => {
     if (l.mto) {
-      const pr = {id: nextNo('pr', 'MTO'), so: so.id, item: l.item, berat: l.berat, need: ds(addDays(today(), 21)), state: 'Requested', spk: '', serial: ''};
+      const pr = {id: nextNo('pr', 'MTO'), so: so.id, item: l.item, berat: l.berat, need: ds(addDays(at0(at), 21)), state: 'Requested', spk: '', serial: ''};
       D.prs.push(pr); log(so.id, `Line ${item(l.item).name} forwarded to PPIC as ${pr.id}`); log(pr.id, `Production request from ${so.id}`);
     } else { const s = ser(l.serial); s.status = 'Reserved'; s.ref = so.id; }
   });
   so.state = 'Sales Order'; so.confirmed = Date.now();
-  log(so.id, 'Sales order confirmed; stock reserved', so.lines.filter(l => l.serial).map(l => l.serial));
-  const ready = so.lines.filter(l => l.serial);
-  if (ready.length) makeDO(so, ready);
+  log(so.id, `Sales order confirmed; stock reserved; confirmed delivery date ${fmtD(confDate(so))}`, so.lines.filter(l => l.serial).map(l => l.serial));
+  if (D.rules.autoDlv && openLines(so).length) createDelivery({type: 'Standard', cust: so.cust, shipPt: so.shipPt, refs: openLines(so), at}, true);
   if (!silent) toast(`${so.id} confirmed`);
 }
 
-function makeDO(so, lines) {
-  const d = {id: nextNo('do', 'DO'), so: so.id, cust: so.cust, date: ds(today()), state: 'Ready to Pick', lines: lines.map(l => ({serial: l.serial, item: l.item, ok: false}))};
-  D.dos.push(d); log(so.id, `Delivery order ${d.id} created automatically`); log(d.id, `Created from ${so.id}`);
+/* outbound delivery: with reference to sales orders (partial or combined), free of charge, or without reference */
+function createDelivery(o, silent) {
+  const at = at0(o.at);
+  const d = {id: nextNo('do', 'DO'), type: o.type || 'Standard', so: '', sos: [], cust: o.cust, shipPt: o.shipPt, date: ds(at), gi: '', inv: '', state: 'Ready to Pick', reason: o.reason || '', lines: []};
+  if (d.type === 'Standard') {
+    o.refs.forEach(({so, i}) => { const l = so.lines[i]; l.do = d.id; d.lines.push({serial: l.serial, item: l.item, so: so.id, li: i, ok: false}); if (!d.sos.includes(so.id)) d.sos.push(so.id); });
+    d.so = d.sos[0] || '';
+    d.plannedGI = d.sos.map(s => confDate(doc(s))).sort()[0] || d.date;
+  } else {
+    if (o.ref) { d.so = o.ref; d.sos = [o.ref]; }
+    o.serials.forEach(sid => { const s = ser(sid); s.status = 'Reserved'; s.ref = d.id; d.lines.push({serial: sid, item: s.item, so: o.ref || '', li: -1, ok: false}); });
+    d.plannedGI = d.date;
+  }
+  D.dos.push(d);
+  log(d.id, `${d.type} delivery created${d.sos.length ? ' with reference to ' + d.sos.join(', ') : ' without reference'}; ${d.lines.length} item(s); shipping point ${d.shipPt}`);
+  d.sos.forEach(s => log(s, `${d.type === 'Standard' ? 'Outbound' : d.type} delivery ${d.id} created (${d.lines.filter(l => l.so === s).length} item(s))`));
+  if (!silent) toast(`${d.id} created`);
   return d;
 }
 
-function validateDO(d, silent) {
-  d.state = 'Delivered'; d.done = Date.now();
-  d.lines.forEach(l => { const s = ser(l.serial); s.status = 'Sold'; s.loc = 'CUST'; s.ref = d.so; });
-  log(d.id, 'Picking verified by serial scan; goods shipped', d.lines.map(l => l.serial));
-  const so = D.sos.find(s => s.id === d.so);
-  const lines = so.lines.filter(l => d.lines.some(x => x.serial === l.serial));
-  const total = lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
-  const c = cust(so.cust);
-  const inv = {id: nextNo('inv', 'INV'), so: so.id, pos: '', cust: so.cust, date: ds(today()), due: ds(addDays(today(), c.termin || 0)), total, paid: 0, state: 'Unpaid', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: lineCalc(l, so.pl).sub}))};
-  D.invoices.push(inv); log(so.id, `Invoice ${inv.id} created automatically from ${d.id}; AR increased by ${rp(total)}`); log(inv.id, `Created automatically from ${d.id}`);
-  if (!silent) toast(`${d.id} validated, ${inv.id} issued`);
+// post goods issue: stock reduced, inventory value moved to COGS, recorded in the document flow
+function postGI(d, at, silent) {
+  const gi = {id: nextNo('gi', 'GI'), do: d.id, pos: '', cust: d.cust, date: ds(at0(at)), lines: d.lines.map(l => { const s = ser(l.serial); return {serial: l.serial, item: l.item, cost: costOf(s)}; })};
+  gi.value = gi.lines.reduce((a, l) => a + l.cost, 0);
+  D.gis.push(gi); d.gi = gi.id; d.state = 'Goods Issued'; d.done = Date.now();
+  d.lines.forEach(l => { const s = ser(l.serial); s.status = 'Sold'; s.loc = 'CUST'; s.ref = d.so || d.id; });
+  post(gi.id, at, `Goods issue for ${d.id}`, [{acc: d.type === 'Standard' ? '5100' : '5200', dr: gi.value}, {acc: '1310', cr: gi.value}]);
+  log(d.id, `Goods issue posted as ${gi.id}: warehouse stock reduced; inventory ${rp(gi.value)} moved to ${d.type === 'Standard' ? 'COGS' : 'free-of-charge expense'}`, d.lines.map(l => l.serial));
+  d.sos.forEach(s => log(s, `Goods issue ${gi.id} posted for ${d.id}`));
+  if (!silent) toast(`${gi.id} posted for ${d.id}`);
+  return gi;
 }
 
-function payInvoice(inv, amt, method, silent) {
-  amt = Math.min(+amt || 0, inv.total - inv.paid); if (amt <= 0) return;
-  inv.paid += amt; inv.state = inv.paid >= inv.total - 1 ? 'Paid' : 'Partial';
-  D.payments.push({id: nextNo('pay', 'PAY'), inv: inv.id, date: ds(today()), amt, method});
-  log(inv.id, `Payment of ${rp(amt)} (${method}) recorded; status ${inv.state}`);
+// billing document with reference to one or more deliveries of the same customer (collective billing)
+function createInvoice(dos, at, silent) {
+  const a = at0(at), c = cust(dos[0].cust), lines = [];
+  dos.forEach(d => d.lines.forEach(dl => { const so = doc(dl.so), l = so.lines[dl.li], lc = lineCalc(l, so.pl); lines.push({item: l.item, serial: l.serial, so: so.id, do: d.id, base: Math.round(lc.base), sub: Math.round(lc.sub)}); }));
+  const base = lines.reduce((x, l) => x + l.base, 0), net = lines.reduce((x, l) => x + l.sub, 0), tax = taxOf(net);
+  const sos = [...new Set(lines.map(l => l.so))];
+  const inv = {id: nextNo('inv', 'INV'), kind: 'INV', so: sos[0], sos, dos: dos.map(d => d.id), pos: '', cust: c.id, date: ds(a), due: ds(addDays(a, c.termin || 0)), base, disc: base - net, net, tax, total: net + tax, paid: 0, credit: 0, state: 'Unpaid', lines};
+  D.invoices.push(inv);
+  dos.forEach(d => d.inv = inv.id);
+  lines.forEach(l => { const so = doc(l.so), sl = so.lines.find(x => x.serial === l.serial); if (sl) sl.inv = inv.id; });
+  post(inv.id, a, `Billing ${inv.id} – ${c.name}`, [{acc: '1200', dr: inv.total}, {acc: '4150', dr: inv.disc}, {acc: '4100', cr: base}, {acc: '2110', cr: tax}]);
+  log(inv.id, `Created with reference to ${inv.dos.join(', ')}; net ${rp(net)} + PPN ${rp(tax)}; posted to accounting`);
+  sos.forEach(s => log(s, `Invoice ${inv.id} created; AR increased by ${rp(inv.total)}`));
+  if (!silent) toast(`${inv.id} created and posted`);
+  return inv;
+}
+// split deliveries into billing documents: one per delivery, or collective per customer (an invoice split when customers differ)
+function runBilling(dos, collective) {
+  if (!collective) return dos.map(d => createInvoice([d], null, true));
+  const g = {}; dos.forEach(d => (g[d.cust] = g[d.cust] || []).push(d));
+  return Object.values(g).map(ds_ => createInvoice(ds_, null, true));
+}
+
+function payInvoice(inv, amt, method, silent, at) {
+  amt = Math.min(Math.round(+amt || 0), Math.round(bal(inv))); if (amt <= 0) return;
+  const p = {id: nextNo('pay', 'PAY'), inv: inv.id, date: ds(at0(at)), amt, method};
+  D.payments.push(p); inv.paid += amt; setInvState(inv);
+  post(p.id, at, `Incoming payment ${inv.id} (${method})`, [{acc: PAYACC[method] || '1120', dr: amt}, {acc: '1200', cr: amt}]);
+  log(inv.id, `Payment of ${rp(amt)} (${method}) recorded as ${p.id}; status ${inv.state}`);
   if (inv.so) log(inv.so, `Payment of ${rp(amt)} for ${inv.id}`);
   if (!silent) toast('Payment recorded, AR updated');
 }
 
+// cancel a billing document: reverse its accounting document and return the deliveries to the billing due list
+function cancelInvoice(inv) {
+  inv.state = 'Cancelled'; inv.cancelDoc = nextNo('canc', 'CANC'); inv.cancelled = ds(today());
+  D.journals.filter(j => j.ref === inv.id).forEach(j => post(inv.cancelDoc, null, `Reversal of ${j.id} (${inv.id} cancelled)`, j.lines.map(l => ({acc: l.acc, dr: l.cr, cr: l.dr}))));
+  (inv.dos || []).forEach(id => { const d = dlv(id); if (d && d.inv === inv.id) d.inv = ''; });
+  inv.lines.forEach(l => { const so = doc(l.so); const sl = so && so.lines.find(x => x.serial === l.serial); if (sl && sl.inv === inv.id) sl.inv = ''; });
+  log(inv.id, `Cancelled by ${inv.cancelDoc}; accounting document reversed`); (inv.sos || []).forEach(s => log(s, `Invoice ${inv.id} cancelled; deliveries back in the billing due list`));
+}
+
+// credit memo: returns or price allowance on selected invoice lines
+function creditMemo(inv, idx, pct, reason, restock, at, silent) {
+  const lines = idx.map(k => { const l = inv.lines[k]; return {item: l.item, serial: l.serial, desc: l.desc || '', sub: Math.round(l.sub * pct / 100)}; });
+  const net = lines.reduce((a, l) => a + l.sub, 0), tax = taxOf(net);
+  const cm = {id: nextNo('cm', 'CM'), kind: 'CM', inv: inv.id, cust: inv.cust, date: ds(at0(at)), reason, pct, restock, lines, net, tax, total: net + tax};
+  idx.forEach(k => inv.lines[k].cm = cm.id);
+  D.memos.push(cm); inv.credit = (inv.credit || 0) + cm.total; setInvState(inv);
+  post(cm.id, at, `Credit memo ${cm.id} for ${inv.id}: ${reason}`, [{acc: '4160', dr: net}, {acc: '2110', dr: tax}, {acc: '1200', cr: cm.total}]);
+  if (restock) {
+    const ss = lines.map(l => ser(l.serial)).filter(Boolean), v = ss.reduce((a, s) => a + costOf(s), 0);
+    ss.forEach(s => { s.status = 'Available'; s.loc = 'WFG'; s.ref = ''; });
+    post(cm.id, at, `Returned goods back to stock (${cm.id})`, [{acc: '1310', dr: v}, {acc: '5100', cr: v}]);
+    log(cm.id, `Returned goods back in the FG warehouse: ${ss.map(s => s.id).join(', ')}`, ss.map(s => s.id));
+  }
+  log(cm.id, `Credit memo for ${inv.id}: ${reason}; ${rp(cm.total)} incl. PPN`); log(inv.id, `Credit memo ${cm.id} issued (${rp(cm.total)})`);
+  if (inv.so) log(inv.so, `Credit memo ${cm.id} issued for ${inv.id}`);
+  if (!silent) toast(`${cm.id} posted; AR reduced by ${rp(cm.total)}`);
+  return cm;
+}
+// debit memo: an additional charge billed with reference to an invoice
+function debitMemo(inv, net, desc) {
+  net = Math.round(+net || 0); const tax = taxOf(net), c = cust(inv.cust);
+  const dm = {id: nextNo('dm', 'DM'), kind: 'DM', ref: inv.id, so: inv.so, sos: inv.sos || [], dos: [], pos: '', cust: inv.cust, date: ds(today()), due: ds(addDays(today(), c.termin || 0)), base: net, disc: 0, net, tax, total: net + tax, paid: 0, credit: 0, state: 'Unpaid', lines: [{item: '', serial: '', desc, base: net, sub: net}]};
+  D.invoices.push(dm);
+  post(dm.id, null, `Debit memo ${dm.id} for ${inv.id}: ${desc}`, [{acc: '1200', dr: dm.total}, {acc: '4100', cr: net}, {acc: '2110', cr: tax}]);
+  log(dm.id, `Debit memo with reference to ${inv.id}: ${desc}`); log(inv.id, `Debit memo ${dm.id} issued (${rp(dm.total)})`);
+  if (inv.so) log(inv.so, `Debit memo ${dm.id} issued`);
+  return dm;
+}
+
 function posCheckout(o, silent) {
-  const pl = plFor(o.cust).id;
-  const lines = o.lines.map(l => ({...l, sub: lineCalc({item: l.item, berat: l.berat, qty: 1, disc: l.disc}, pl).sub}));
-  const total = lines.reduce((a, l) => a + l.sub, 0);
-  const p = {id: nextNo('pos', `POS-${o.branch}`), branch: o.branch, loc: o.loc, cust: o.cust, date: ds(o.date || today()), t: +(o.date || new Date()), method: o.method, total, lines, session: o.sessionId};
+  const pl = plFor(o.cust).id, at = o.date || new Date();
+  const lines = o.lines.map(l => { const lc = lineCalc({item: l.item, berat: l.berat, qty: 1, disc: l.disc}, pl); return {...l, base: Math.round(lc.base), sub: Math.round(lc.sub)}; });
+  const base = lines.reduce((a, l) => a + l.base, 0), net = lines.reduce((a, l) => a + l.sub, 0), tax = taxOf(net), total = net + tax;
+  const p = {id: nextNo('pos', `POS-${o.branch}`), branch: o.branch, loc: o.loc, cust: o.cust, date: ds(at), t: +at, method: o.method, net, tax, total, lines, session: o.sessionId};
   D.posOrders.push(p);
+  // goods issue straight from the display stock
+  const gi = {id: nextNo('gi', 'GI'), do: '', pos: p.id, cust: o.cust, date: p.date, lines: lines.map(l => ({serial: l.serial, item: l.item, cost: costOf(ser(l.serial))}))};
+  gi.value = gi.lines.reduce((a, l) => a + l.cost, 0); D.gis.push(gi); p.gi = gi.id;
   lines.forEach(l => { const s = ser(l.serial); s.status = 'Sold'; s.loc = 'CUST'; s.ref = p.id; });
+  post(gi.id, at, `Goods issue for ${p.id}`, [{acc: '5100', dr: gi.value}, {acc: '1310', cr: gi.value}]);
   const kredit = o.method === 'Credit';
-  const inv = {id: nextNo('inv', 'INV'), so: '', pos: p.id, cust: o.cust, date: p.date, due: ds(addDays(o.date || today(), kredit ? cust(o.cust).termin : 0)), total, paid: kredit ? 0 : total, state: kredit ? 'Unpaid' : 'Paid', lines: lines.map(l => ({item: l.item, serial: l.serial, sub: l.sub}))};
+  const inv = {id: nextNo('inv', 'INV'), kind: 'INV', so: '', sos: [], dos: [], pos: p.id, cust: o.cust, date: p.date, due: ds(addDays(at, kredit ? cust(o.cust).termin : 0)), base, disc: base - net, net, tax, total, paid: 0, credit: 0, state: 'Unpaid', lines: lines.map(l => ({item: l.item, serial: l.serial, base: l.base, sub: l.sub}))};
   D.invoices.push(inv);
-  if (!kredit) D.payments.push({id: nextNo('pay', 'PAY'), inv: inv.id, date: p.date, amt: total, method: o.method});
-  log(p.id, `POS sale at ${br(o.branch).name}: ${lines.length} item(s), ${rp(total)} (${o.method}); display stock reduced`, lines.map(l => l.serial));
+  post(inv.id, at, `POS billing ${inv.id}`, [{acc: '1200', dr: total}, {acc: '4150', dr: base - net}, {acc: '4100', cr: base}, {acc: '2110', cr: tax}]);
+  log(p.id, `POS sale at ${br(o.branch).name}: ${lines.length} item(s), ${rp(total)} incl. PPN (${o.method}); goods issue ${gi.id}`, lines.map(l => l.serial));
   log(inv.id, `Automatic invoice from ${p.id}`);
+  if (!kredit) payInvoice(inv, total, o.method, true, at);
   if (o.sessionId) { const s = D.sessions.find(x => x.id === o.sessionId); if (s) { s.sales += total; if (o.method === 'Cash') s.cash += total; } }
   return p;
 }
@@ -714,19 +904,36 @@ function printHTML(title, body, narrow) {
   w.onafterprint = () => setTimeout(() => f.remove(), 500); setTimeout(() => f.remove(), 120000);
   setTimeout(() => { w.focus(); w.print(); }, 250);
 }
+const PHEAD = (title, no, sub) => `<div class="hd"><div class="logo">M</div><div><div class="co">PT MEGAH ABADI</div><div class="sm">Gold &amp; Silver Jewelry · Company code ${esc(D.org.cc.id)}${sub ? ' · ' + esc(sub) : ''}</div></div><div class="ttl">${title}<div class="sm">${esc(no)}</div></div></div>`;
+const PTOT = (cols, rows) => rows.map(([l, v, b]) => `<tr><td colspan="${cols}" class="r">${b ? '<b>' + l + '</b>' : l}</td><td class="r">${b ? '<b>' + rp(v) + '</b>' : rp(v)}</td></tr>`).join('');
 function soDocHTML(so) {
-  const c = cust(so.cust), isQuo = ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state), pl = D.pricelists.find(p => p.id === so.pl) || {};
-  return `<div class="hd"><div class="logo">M</div><div><div class="co">PT MEGAH ABADI</div><div class="sm">Gold &amp; Silver Jewelry · ${esc(br(so.branch).name)}</div></div><div class="ttl">${isQuo ? 'QUOTATION' : 'SALES ORDER'}<div class="sm">${esc(so.id)}</div></div></div>
-  <table class="meta"><tr><td>Customer</td><td><b>${esc(c.name)}</b> (${esc(c.tipe)})<br>${esc(c.phone)}</td><td>Date</td><td>${fmtD(so.date)}</td></tr><tr><td>Sales location</td><td>${esc(br(so.branch).name)}</td><td>Payment terms</td><td>${c.termin ? c.termin + ' days' : 'Cash'}</td></tr><tr><td>Pricelist</td><td>${esc(pl.name)}</td><td>Status</td><td>${esc(so.state)}</td></tr></table>
-  <table class="ln"><thead><tr><th>No</th><th>Product</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Subtotal</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td>${l.mto ? 'MTO (new production)' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? ' (est.)' : ''}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub)}</td></tr>`; }).join('')}</tbody>
-  <tfoot><tr><td colspan="8" class="r"><b>Total</b></td><td class="r"><b>${rp(soTotal(so))}</b></td></tr></tfoot></table>
-  ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}<p class="sm">Price = weight × price per gram for the karat and pricelist + making fee, less discount. Gold prices follow the rate on the confirmation date. Weights for MTO lines are estimates; the final price follows the actual weight.</p>
+  const c = cust(so.cust), k = kindOf(so), pl = D.pricelists.find(p => p.id === so.pl) || {}, net = Math.round(soTotal(so)), tax = taxOf(net), base = Math.round(soBase(so));
+  return PHEAD(KIND[k].toUpperCase(), so.id, br(so.branch).name) + `
+  <table class="meta"><tr><td>Sold-to party</td><td><b>${esc(c.name)}</b> (${esc(c.id)})<br>${esc(c.phone)}</td><td>Date</td><td>${fmtD(so.date)}</td></tr>
+  <tr><td>Sales area</td><td>${esc(salesArea(so))}<br><span class="sm">${esc(orgName('dch', so.dch))} · ${esc(orgName('div', so.div))}</span></td><td>Requested delivery</td><td>${so.reqDate ? fmtD(so.reqDate) : '–'}${k === 'SO' && so.state !== 'Draft' ? `<br><span class="sm">Confirmed ${fmtD(confDate(so))}</span>` : ''}</td></tr>
+  <tr><td>Pricelist</td><td>${esc(pl.name)}</td><td>Payment terms</td><td>${c.termin ? c.termin + ' days' : 'Cash'}</td></tr>
+  <tr><td>Shipping point</td><td>${esc(shp(so.shipPt).name)}</td><td>Customer PO</td><td>${esc(so.po || '–')}</td></tr>
+  <tr><td>Reference</td><td>${so.ref ? esc(KIND[kindOf(doc(so.ref))] + ' ' + so.ref) : '–'}</td><td>Status</td><td>${esc(so.state)}</td></tr></table>
+  <table class="ln"><thead><tr><th>No</th><th>Product</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Net value</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${(i + 1) * 10}</td><td>${esc(it.name)}</td><td>${l.mto ? 'MTO (new production)' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? ' (est.)' : ''}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub)}</td></tr>`; }).join('')}</tbody>
+  <tfoot>${PTOT(8, [['Gross value', base], ['Discount', base - net], ['Net value (DPP)', net], [`PPN ${D.rules.ppn}%`, tax], ['Total incl. PPN', net + tax, 1]])}</tfoot></table>
+  ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}<p class="sm">Price = weight × price per gram for the karat and pricelist + making fee, less discount, plus PPN. Gold prices follow the rate on the confirmation date. Weights for MTO lines are estimates; the final price follows the actual weight.</p>
   <div class="sig"><div>Prepared by<b>${esc(so.user)}</b></div><div>Approved by<b>${esc(so.approvedBy || ' ')}</b>Sales Supervisor</div><div>Customer<b>${esc(c.name)}</b>Signature &amp; stamp</div></div>`;
+}
+// invoice, debit memo, pro forma or credit memo
+function billDocHTML(i, title) {
+  const c = cust(i.cust), lines = i.lines || [];
+  return PHEAD(title, i.id) + `<table class="meta"><tr><td>Bill-to party</td><td><b>${esc(c.name)}</b> (${esc(c.id)})<br>${esc(c.phone)}</td><td>Billing date</td><td>${fmtD(i.date)}</td></tr>
+  <tr><td>Reference</td><td>${esc([...(i.sos || (i.so ? [i.so] : [])), ...(i.dos || []), i.pos, i.ref, i.inv].filter(Boolean).join(', ') || '–')}</td><td>${i.due ? 'Due date' : 'Payment terms'}</td><td>${i.due ? fmtD(i.due) : (c.termin ? c.termin + ' days' : 'Cash')}</td></tr>
+  ${i.reason ? `<tr><td>Reason</td><td colspan="3">${esc(i.reason)}</td></tr>` : ''}</table>
+  <table class="ln"><thead><tr><th>No</th><th>Description</th><th>Serial FG</th><th class="r">Amount</th></tr></thead><tbody>${lines.map((l, k) => `<tr><td>${(k + 1) * 10}</td><td>${esc(l.desc || item(l.item).name)}</td><td>${esc(l.serial || '–')}</td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</tbody>
+  <tfoot>${PTOT(3, [...(i.disc ? [['Gross value', i.base], ['Discount', i.disc]] : []), ['Net value (DPP)', i.net], [`PPN ${D.rules.ppn}%`, i.tax], ['Total incl. PPN', i.total, 1]])}</tfoot></table>
+  ${title === 'PRO FORMA INVOICE' ? '<p class="sm">Pro forma invoice for information or customs purposes only. It is not a demand for payment and is not posted to accounts receivable.</p>' : ''}
+  <div class="sig"><div>Finance<b> </b></div><div></div><div>Customer<b>${esc(c.name)}</b></div></div>`;
 }
 function receiptHTML(p) {
   return `<div class="c"><b style="font-size:13px">PT MEGAH ABADI</b><br>${esc(br(p.branch).name)}<br><br><b>RECEIPT</b><br>${esc(p.id)}<br>${fmtT(p.t)}</div><hr>Customer: ${esc(cust(p.cust).name)}<br>Session: ${esc(p.session || '-')}<hr>
   <table>${p.lines.map(l => `<tr><td style="padding:3px 0">${esc(item(l.item).name)}<br><span class="sm">${esc(l.serial)} · ${esc(item(l.item).kadar)} · ${gr(l.berat)}</span></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</table><hr>
-  <table><tr><td><b>TOTAL</b></td><td class="r"><b>${rp(p.total)}</b></td></tr><tr><td>Payment</td><td class="r">${esc(p.method)}</td></tr></table><hr><div class="c sm">Keep this receipt as proof of purchase.<br>Each item is identified by its FG serial number.<br>Thank you.</div>`;
+  <table><tr><td>Subtotal (DPP)</td><td class="r">${rp(p.net ?? p.total)}</td></tr><tr><td>PPN ${D.rules.ppn}%</td><td class="r">${rp(p.tax || 0)}</td></tr><tr><td><b>TOTAL</b></td><td class="r"><b>${rp(p.total)}</b></td></tr><tr><td>Payment</td><td class="r">${esc(p.method)}</td></tr></table><hr><div class="c sm">Keep this receipt as proof of purchase.<br>Each item is identified by its FG serial number.<br>Thank you.</div>`;
 }
 
 /* Excel export (ExcelJS), CSV fallback when offline */
@@ -756,11 +963,14 @@ async function exportXlsx(fname, sheets) {
 }
 function exportWhat(w) {
   const stamp = ds(today()), RP = 'rp';
-  if (w === 'quotations' || w === 'orders') {
-    const quo = w === 'quotations', rows = D.sos.filter(s => (quo ? ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'] : ['Sales Order', 'Done', 'Cancelled']).includes(s.state));
-    return exportXlsx(`${quo ? 'Quotations' : 'Sales-Orders'}-${stamp}`, [{name: quo ? 'Quotations' : 'Sales Orders', title: quo ? 'Quotations' : 'Sales Orders', total: true,
-      cols: [['Number', 18], ['Date', 13], ['Customer', 26], ['Type', 10], ['Location', 18], ['Sales', 16], ['Status', 17], ['Lines', 7], ['Total', 18, RP], ['Approved by', 17], ['Delivery', 20], ['Invoice', 10], ['Attachments', 12]],
-      rows: rows.map(s => { const f = soFlags(s); return [s.id, fmtD(s.date), cust(s.cust).name, cust(s.cust).tipe, br(s.branch).name, s.user, s.state, s.lines.length, Math.round(soTotal(s)), s.approvedBy || '', f.del, f.inv, attList(s.id).length]; })},
+  if (w === 'journal') return exportXlsx(`Journal-Entries-${stamp}`, [{name: 'Journal', title: 'Journal entries (company code ' + D.org.cc.id + ')',
+    cols: [['Entry', 18], ['Date', 13], ['Reference', 20], ['Text', 40], ['Account', 9], ['Account name', 30], ['Debit', 17, RP], ['Credit', 17, RP]],
+    rows: D.journals.flatMap(j => j.lines.map(l => [j.id, fmtD(j.date), j.ref, j.text, l.acc, accName(l.acc), l.dr || '', l.cr || '']))}]);
+  if (['inquiries', 'quotations', 'orders'].includes(w)) {
+    const K = {inquiries: 'INQ', quotations: 'QUO', orders: 'SO'}[w], name = {INQ: 'Inquiries', QUO: 'Quotations', SO: 'Sales Orders'}[K], rows = D.sos.filter(s => kindOf(s) === K);
+    return exportXlsx(`${name.replace(' ', '-')}-${stamp}`, [{name, title: name, total: true,
+      cols: [['Number', 18], ['Date', 13], ['Customer', 26], ['Sales area', 13], ['Location', 18], ['Customer PO', 16], ['Req. delivery', 13], ['Reference', 16], ['Sales', 16], ['Status', 17], ['Lines', 7], ['Net value', 18, RP], ['Total incl. PPN', 18, RP], ['Approved by', 17], ['Delivery', 20], ['Invoice', 14], ['Attachments', 12]],
+      rows: rows.map(s => { const f = soFlags(s); return [s.id, fmtD(s.date), cust(s.cust).name, salesArea(s), br(s.branch).name, s.po || '', s.reqDate ? fmtD(s.reqDate) : '', s.ref || '', s.user, s.state, s.lines.length, Math.round(soTotal(s)), soGross(s), s.approvedBy || '', f.del, f.inv, attList(s.id).length]; })},
       {name: 'Order lines', title: 'Order lines', cols: [['Number', 18], ['Customer', 26], ['Product', 26], ['Karat', 10], ['Serial FG', 16], ['Weight (g)', 11, '0.00'], ['Disc %', 8], ['Subtotal', 18, RP]],
       rows: rows.flatMap(s => s.lines.map(l => [s.id, cust(s.cust).name, item(l.item).name, item(l.item).kadar, l.mto ? 'MTO' : l.serial, +l.berat || 0, +l.disc || 0, Math.round(lineCalc(l, s.pl).sub)]))}]);
   }
@@ -775,11 +985,11 @@ function exportWhat(w) {
     rows: D.customers.map(c => [c.id, c.name, c.tipe, c.phone, c.limit, c.termin, Math.round(arOpen(c.id))])}]);
   if (w === 'salesrep') {
     const days = [...Array(30)].map((_, k) => ds(addDays(today(), k - 29)));
-    const byCust = {}; D.invoices.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.total);
-    const byCat = {}; D.invoices.forEach(i => i.lines.forEach(l => { const k = item(l.item).cat; byCat[k] = (byCat[k] || 0) + l.sub; }));
+    const R = salesRows(), byCust = {}; R.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.net);
+    const byCat = {}; R.forEach(i => i.lines.forEach(l => { const k = catOf(l); byCat[k] = (byCat[k] || 0) + l.sub; }));
     return exportXlsx(`Sales-Report-${stamp}`, [
-      {name: 'Daily sales', title: 'Daily sales, last 30 days', total: true, cols: [['Date', 14], ['Sales orders', 18, RP], ['POS', 18, RP], ['Total', 18, RP]],
-        rows: days.map(d => { const so = D.invoices.filter(i => i.date === d && i.so).reduce((a, i) => a + i.total, 0), pos = D.invoices.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.total, 0); return [fmtD(d), Math.round(so), Math.round(pos), Math.round(so + pos)]; })},
+      {name: 'Daily sales', title: 'Daily net sales (excl. PPN), last 30 days', total: true, cols: [['Date', 14], ['Sales orders', 18, RP], ['POS', 18, RP], ['Total', 18, RP]],
+        rows: days.map(d => { const so = R.filter(i => i.date === d && !i.pos).reduce((a, i) => a + i.net, 0), pos = R.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.net, 0); return [fmtD(d), Math.round(so), Math.round(pos), Math.round(so + pos)]; })},
       {name: 'By customer', title: 'Sales by customer', total: true, cols: [['Customer', 28], ['Type', 10], ['Total sales', 18, RP], ['Receivables', 18, RP]],
         rows: Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => [cust(c).name, cust(c).tipe, Math.round(v), Math.round(arOpen(c))])},
       {name: 'By category', title: 'Sales by product category', total: true, cols: [['Category', 18], ['Sales', 18, RP]], rows: Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v)])}]);
@@ -790,10 +1000,10 @@ const XBTN = w => `<button class="btn" data-act="xls" data-what="${w}">Export Ex
 /* ================= state & routing ================= */
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
-  {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Approval Rules']]},
+  {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['inquiries', 'Inquiries'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Sales Rules'], ['org', 'Organization Structure']]},
   {id: 'ppc', label: 'Production Planning', sub: [['mto', 'Production Requests (MTO)'], ['spk', 'Work Orders (SPK)']]},
-  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['deliveries', 'Delivery Orders'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
-  {id: 'fin', label: 'Finance', sub: [['invoices', 'Invoices'], ['aging', 'AR Aging']]},
+  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['duelist', 'Delivery Due List'], ['deliveries', 'Outbound Deliveries'], ['gis', 'Goods Issues'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
+  {id: 'fin', label: 'Finance', sub: [['billing', 'Billing Due List'], ['invoices', 'Invoices'], ['memos', 'Credit & Debit Memos'], ['journal', 'Journal Entries'], ['ledger', 'Trial Balance'], ['aging', 'AR Aging']]},
   {id: 'pur', label: 'Purchasing', sub: [['purchasing', 'Overview'], ['preqs', 'Purchase Requests'], ['porders', 'Purchase Orders'], ['grns', 'Goods Receipts'], ['bills', 'Supplier Bills'], ['suppliers', 'Suppliers']]}];
 const VMAP = {so: 'som', do: 'stk', inv: 'fin'};
 const VSUB = {so: 'orders', do: 'deliveries', inv: 'invoices'};
@@ -807,11 +1017,11 @@ const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id ==
 const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
 // which features each stakeholder sees; document detail pages (so/do/inv) open from links for everyone
 const ACCESS = {
-  sales: ['dashboard', 'quotations', 'orders', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'stock', 'trace', 'products'],
-  sup: ['dashboard', 'quotations', 'orders', 'approvals', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'stock', 'trace', 'aging'],
+  sales: ['dashboard', 'inquiries', 'quotations', 'orders', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'org', 'stock', 'deliveries', 'trace', 'products'],
+  sup: ['dashboard', 'inquiries', 'quotations', 'orders', 'approvals', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'org', 'stock', 'deliveries', 'trace', 'aging'],
   ppic: ['mto', 'spk', 'stock', 'trace', 'products', 'materials', 'purchasing', 'preqs', 'porders'],
-  gudang: ['stock', 'deliveries', 'trace', 'products', 'materials', 'locations', 'mto', 'purchasing', 'porders', 'grns'],
-  fin: ['invoices', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'purchasing', 'porders', 'bills', 'suppliers'],
+  gudang: ['stock', 'duelist', 'deliveries', 'gis', 'trace', 'products', 'materials', 'locations', 'mto', 'purchasing', 'porders', 'grns'],
+  fin: ['billing', 'invoices', 'memos', 'journal', 'ledger', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'org', 'purchasing', 'porders', 'bills', 'suppliers'],
   pur: ['purchasing', 'preqs', 'porders', 'grns', 'bills', 'suppliers', 'materials', 'stock']};
 const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'invoices', pur: 'purchasing'};
 const can = v => ['so', 'do', 'inv', 'mto-form'].includes(v) || (ACCESS[state.role] || []).includes(v);
@@ -823,7 +1033,7 @@ function go(view, id = null) { state.view = view; state.id = id; state.q = ''; i
 function renderNav() {
   const menus = visMenus(), want = menuOf(state.view).id;
   const cur = menus.find(m => m.id === want) || menus[0];
-  const curV = VSUB[state.view] || state.view;
+  const curV = state.view === 'so' ? KLIST[kindOf(curSO())] : VSUB[state.view] || state.view;
   const subs = m => (m.sub || []).map(([v, l]) => `<button data-v="${v}" class="${curV === v ? 'on' : ''}">${l}</button>`).join('');
   $('#nav').innerHTML = menus.map(m => `<button data-m="${m.id}" class="${m === cur ? 'on' : ''}" aria-expanded="${m === cur}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m.id] || ''}</svg><span>${m.label}</span></button>${m === cur ? `<div class="subnav">${subs(m)}</div>` : ''}`).join('');
   $('#sub').innerHTML = subs(cur);
@@ -833,7 +1043,7 @@ function renderNav() {
 const CP = (title, right = '', crumbs = []) => `<div class="cp"><div class="crumb">${crumbs.map(([t, v]) => `<a data-go="${v}">${esc(t)}</a> / `).join('')}${title}</div>${right}</div>`;
 const SR = ph => `<input class="search" id="q" placeholder="${ph}" value="${esc(state.q)}" aria-label="Search">`;
 const tagState = s => {
-  const m = {'Ordered': 'i', 'Received': 'i', 'Billed': 'w', 'Closed': 'ok', 'Low stock': 'b', 'OK': 'ok', 'In Progress': 'i','Draft': '','Quotation Sent': 'i', 'Pending Approval': 'w', 'Sales Order': 'ok', 'Done': 'ok', 'Cancelled': 'b', 'Rejected': 'b', 'Ready to Pick': 'w', 'Delivered': 'ok', 'Unpaid': 'w', 'Partial': 'i', 'Paid': 'ok', 'Requested': 'w', 'In Production': 'i', 'Production Done': 'ok', 'Available': 'ok', 'Reserved': 'w', 'Sold': 'i', 'Open': 'ok', 'Closed': ''};
+  const m = {'Ordered': 'i', 'Received': 'i', 'Billed': 'w', 'Closed': 'ok', 'Low stock': 'b', 'OK': 'ok', 'In Progress': 'i','Draft': '','Quotation Sent': 'i', 'Pending Approval': 'w', 'Sales Order': 'ok', 'Done': 'ok', 'Cancelled': 'b', 'Rejected': 'b', 'Ready to Pick': 'w', 'Picked': 'i', 'Goods Issued': 'ok', 'Delivered': 'ok', 'Partially delivered': 'i', 'Not delivered': 'w', 'Partially billed': 'i', 'Quoted': 'ok', 'Posted': 'ok', 'Not billed': 'w', 'Unpaid': 'w', 'Partial': 'i', 'Paid': 'ok', 'Requested': 'w', 'In Production': 'i', 'Production Done': 'ok', 'Available': 'ok', 'Reserved': 'w', 'Sold': 'i', 'Open': 'ok', 'Closed': ''};
   return `<span class="tag ${m[s] ?? ''}">${esc(s)}</span>`;
 };
 const flt = (rows, f) => { const q = state.q.toLowerCase(); return q ? rows.filter(r => f(r).toLowerCase().includes(q)) : rows; };
@@ -843,140 +1053,172 @@ const V = {};
 
 V.dashboard = () => {
   const t0 = ds(today()), m0 = ds(new Date(today().getFullYear(), today().getMonth(), 1));
-  const inv = D.invoices;
-  const sToday = inv.filter(i => i.date === t0).reduce((a, i) => a + i.total, 0);
-  const sMonth = inv.filter(i => i.date >= m0).reduce((a, i) => a + i.total, 0);
-  const ar = inv.reduce((a, i) => a + i.total - i.paid, 0);
+  const R = salesRows();
+  const sToday = R.filter(i => i.date === t0).reduce((a, i) => a + i.net, 0);
+  const sMonth = R.filter(i => i.date >= m0).reduce((a, i) => a + i.net, 0);
+  const openInv = D.invoices.filter(i => live(i) && bal(i) > 1);
+  const ar = openInv.reduce((a, i) => a + bal(i), 0);
   const waiting = D.sos.filter(s => s.state === 'Pending Approval').length;
-  const mtoAct = D.prs.filter(p => p.state !== 'Production Done').length;
-  const doOpen = D.dos.filter(d => d.state !== 'Delivered').length;
-  // by branch
+  const mtoAct = D.prs.filter(p => !['Production Done', 'Cancelled'].includes(p.state)).length;
+  const doOpen = D.dos.filter(d => d.state !== 'Goods Issued').length;
+  const toBill = D.dos.filter(d => d.type === 'Standard' && d.state === 'Goods Issued' && !d.inv).length;
+  const toShip = D.sos.filter(s => kindOf(s) === 'SO' && s.state === 'Sales Order').reduce((a, s) => a + openLines(s).length, 0);
   const byB = {}; D.branches.forEach(b => byB[b.id] = 0);
-  D.invoices.forEach(i => { const b = i.so ? (D.sos.find(s => s.id === i.so) || {}).branch : (D.posOrders.find(p => p.id === i.pos) || {}).branch; if (b) byB[b] += i.total; });
+  R.forEach(i => { const b = rowBranch(i); if (b) byB[b] += i.net; });
   const maxB = Math.max(1, ...Object.values(byB));
-  const byC = {}; D.invoices.forEach(i => i.lines.forEach(l => { const c = item(l.item).cat; byC[c] = (byC[c] || 0) + l.sub; }));
+  const byC = {}; R.forEach(i => i.lines.forEach(l => { const c = catOf(l); byC[c] = (byC[c] || 0) + l.sub; }));
   const maxC = Math.max(1, ...Object.values(byC));
-  const recent = [...D.sos].reverse().slice(0, 6);
-  return CP('Sales Dashboard', `<button class="btn p" data-new="so">+ New quotation</button>`) + `
+  const recent = D.sos.filter(s => kindOf(s) === 'SO').reverse().slice(0, 6);
+  return CP('Sales Dashboard', `<button class="btn" data-new="so" data-kind="INQ">+ Inquiry</button><button class="btn p" data-new="so" data-kind="QUO">+ New quotation</button>`) + `
   <div class="grid g4">
-    <div class="card kpi hi"><div class="mut small">Sales this month</div><div class="n">${rp(sMonth)}</div><div class="small">Today ${rp(sToday)}</div></div>
-    <div class="card kpi"><div class="mut small">Outstanding receivables (AR)</div><div class="n">${rp(ar)}</div><div class="small mut">${inv.filter(i => i.state !== 'Paid').length} open invoice(s)</div></div>
-    <div class="card kpi" ${can('approvals') ? 'style="cursor:pointer" data-go="approvals"' : ''}><div class="mut small">SOs pending approval</div><div class="n">${waiting}</div><div class="small mut">${can('approvals') ? 'Click to review' : 'Awaiting supervisor'}</div></div>
-    <div class="card kpi"><div class="mut small">Active deliveries & MTO</div><div class="n">${doOpen} DO · ${mtoAct} MTO</div><div class="small mut">Not yet completed</div></div>
+    <div class="card kpi hi"><div class="mut small">Net sales this month (excl. PPN)</div><div class="n">${rp(sMonth)}</div><div class="small">Today ${rp(sToday)}</div></div>
+    <div class="card kpi"><div class="mut small">Outstanding receivables (AR)</div><div class="n">${rp(ar)}</div><div class="small mut">${openInv.length} open invoice(s)</div></div>
+    <div class="card kpi" ${can('approvals') ? 'style="cursor:pointer" data-go="approvals"' : ''}><div class="mut small">SOs pending approval / credit block</div><div class="n">${waiting}</div><div class="small mut">${can('approvals') ? 'Click to review' : 'Awaiting supervisor'}</div></div>
+    <div class="card kpi"><div class="mut small">Order-to-cash worklist</div><div class="n">${toShip} · ${doOpen} · ${toBill}</div><div class="small mut">to deliver · DOs open · to bill · ${mtoAct} MTO</div></div>
   </div>
   <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Sales by location</h3><p class="small mut" style="margin:4px 0 10px">Sales orders and POS, real-time from invoices</p>
-      ${D.branches.map(b => `<div class="bar"><span>${b.name}</span><span class="t"><i style="width:${byB[b.id] / maxB * 100}%"></i></span><span class="r">${rp(byB[b.id])}</span></div>`).join('')}</div>
-    <div class="card"><h3>Sales by category</h3><p class="small mut" style="margin:4px 0 10px">Based on invoice lines</p>
-      ${Object.entries(byC).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="bar"><span>${c}</span><span class="t"><i class="m" style="width:${v / maxC * 100}%"></i></span><span class="r">${rp(v)}</span></div>`).join('')}</div>
+    <div class="card"><h3>Sales by location</h3><p class="small mut" style="margin:4px 0 10px">Sales orders and POS, net of credit memos</p>
+      ${D.branches.map(b => `<div class="bar"><span>${b.name}</span><span class="t"><i style="width:${Math.max(0, byB[b.id]) / maxB * 100}%"></i></span><span class="r">${rp(byB[b.id])}</span></div>`).join('')}</div>
+    <div class="card"><h3>Sales by category</h3><p class="small mut" style="margin:4px 0 10px">Based on billing lines</p>
+      ${Object.entries(byC).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="bar"><span>${c}</span><span class="t"><i class="m" style="width:${Math.max(0, v) / maxC * 100}%"></i></span><span class="r">${rp(v)}</span></div>`).join('')}</div>
   </div>
-  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Latest sales orders</h3><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total</th><th>Status</th><th>Delivery</th><th>Invoice</th></tr></thead>
+  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Latest sales orders</h3><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total incl. PPN</th><th>Status</th><th>Delivery</th><th>Billing</th></tr></thead>
   <tbody>${recent.map(soRow).join('')}</tbody></table></div></div>`;
 };
 
 function soFlags(so) {
-  const dos = D.dos.filter(d => d.so === so.id), invs = D.invoices.filter(i => i.so === so.id), prs = D.prs.filter(p => p.so === so.id);
-  const del = !dos.length ? (prs.length && so.state === 'Sales Order' ? 'Awaiting production' : '–') : dos.every(d => d.state === 'Delivered') && !prs.some(p => p.state !== 'Production Done') ? 'Delivered' : 'Partial / in progress';
-  const inv = !invs.length ? '–' : invs.every(i => i.state === 'Paid') ? 'Paid' : 'Unpaid';
+  const dos = D.dos.filter(d => (d.sos || [d.so]).includes(so.id)), invs = D.invoices.filter(i => live(i) && (i.sos || [i.so]).includes(so.id)), prs = D.prs.filter(p => p.so === so.id);
+  const L = so.lines, isSO = kindOf(so) === 'SO' && ['Sales Order', 'Done'].includes(so.state);
+  const giN = L.filter(l => l.do && (dlv(l.do) || {}).state === 'Goods Issued').length;
+  const del = !isSO || !L.length ? '–' : giN === L.length ? 'Delivered' : giN || L.some(l => l.do) ? 'Partially delivered' : L.every(l => l.mto) ? 'Awaiting production' : 'Not delivered';
+  const billN = L.filter(l => l.inv).length;
+  const inv = !invs.length ? '–' : billN < L.length ? 'Partially billed' : invs.every(i => i.state === 'Paid') ? 'Paid' : 'Unpaid';
   return {dos, invs, prs, del, inv};
 }
-const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open="so" data-id="${esc(so.id)}"><td><b>${esc(so.id)}</b></td><td>${fmtD(so.date)}</td><td>${esc(cust(so.cust).name)}</td><td>${esc(br(so.branch).name)}</td><td class="r">${rp(soTotal(so))}</td><td>${tagState(so.state)}</td><td class="small">${esc(f.del)}</td><td>${f.inv === '–' ? '–' : tagState(f.inv)}</td></tr>`; };
+const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open="so" data-id="${esc(so.id)}"><td><b>${esc(so.id)}</b>${so.ref ? `<div class="avail">ref. ${esc(so.ref)}</div>` : ''}</td><td>${fmtD(so.date)}</td><td>${esc(cust(so.cust).name)}</td><td>${esc(br(so.branch).name)}</td><td class="r">${rp(soGross(so))}</td><td>${tagState(so.state)}</td><td class="small">${f.del === '–' ? '–' : tagState(f.del)}</td><td>${f.inv === '–' ? '–' : tagState(f.inv)}</td></tr>`; };
 
-const soList = (title, filter) => {
-  const rows = flt(D.sos.filter(filter), s => s.id + cust(s.cust).name + s.state + br(s.branch).name).reverse();
-  return CP(title, SR('Search number, customer, status…') + XBTN(title === 'Quotation' ? 'quotations' : 'orders') + (sells() ? `<button class="btn p" data-new="so">+ New</button>` : '')) +
-  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total</th><th>Status</th><th>Delivery</th><th>Invoice</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">No data yet.</td></tr>'}</tbody></table></div></div>`;
+const soList = (k) => {
+  const title = {INQ: 'Inquiries', QUO: 'Quotations', SO: 'Sales Orders'}[k];
+  const rows = flt(D.sos.filter(s => kindOf(s) === k), s => s.id + cust(s.cust).name + s.state + br(s.branch).name + (s.ref || '') + (s.po || '')).reverse();
+  const hint = {INQ: 'Pre-sales: a customer request for information. Create a quotation from it with reference.', QUO: 'Pre-sales: a binding offer. The sales order is created with reference to it and gets its own number.', SO: 'Sales orders created directly or with reference to a quotation. Deliveries and billing follow from here.'}[k];
+  return CP(title, SR('Search number, customer, status, PO…') + XBTN(KLIST[k]) + (sells() ? `<button class="btn p" data-new="so" data-kind="${k}">+ New</button>` : '')) + `<p class="small mut" style="margin-top:-6px">${hint}</p>` +
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Location</th><th class="r">Total incl. PPN</th><th>Status</th><th>Delivery</th><th>Billing</th></tr></thead><tbody>${rows.map(soRow).join('') || '<tr><td colspan="8" class="mut">No data yet.</td></tr>'}</tbody></table></div></div>`;
 };
-V.quotations = () => soList('Quotation', s => ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(s.state));
-V.orders = () => soList('Sales Order', s => ['Sales Order', 'Done', 'Cancelled'].includes(s.state));
+V.inquiries = () => soList('INQ');
+V.quotations = () => soList('QUO');
+V.orders = () => soList('SO');
 V.approvals = () => {
   const rows = D.sos.filter(s => s.state === 'Pending Approval');
   const isSup = state.role === 'sup';
-  return CP('Approval Sales Order') + (isSup ? '' : `<div class="alert w">You are signed in as <b>${esc(role().name)}</b>. Only the Sales Supervisor can approve. Sign out and sign in with the supervisor account to try it.</div>`) +
-  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Customer</th><th class="r">Total</th><th>Approval reason</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}${attList(s.id).length ? `<div class="mut" style="margin-top:4px">${attList(s.id).length} attachment(s): ${attList(s.id).map(f => esc(f.type)).join(', ')}</div>` : ''}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Reject</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">No SOs pending approval.</td></tr>'}</tbody></table></div></div>`;
+  return CP('Approval & Credit Release') + (isSup ? '' : `<div class="alert w">You are signed in as <b>${esc(role().name)}</b>. Only the Sales Supervisor can approve. Sign out and sign in with the supervisor account to try it.</div>`) +
+  `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Customer</th><th class="r">Net value</th><th class="r">Incl. PPN</th><th>Approval reason</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="r">${rp(soGross(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}${attList(s.id).length ? `<div class="mut" style="margin-top:4px">${attList(s.id).length} attachment(s): ${attList(s.id).map(f => esc(f.type)).join(', ')}</div>` : ''}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Approve / release</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Reject</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="mut">No SOs pending approval.</td></tr>'}</tbody></table></div></div>`;
 };
 
-/* ----- SO form ----- */
-function newSO() {
-  const r = role();
-  return {id: '', cust: 'C002', branch: r.branch === 'HO' || !r.branch ? 'HO' : r.branch, pl: 'RES', date: ds(today()), user: r.name, state: 'Draft', lines: [], approvedBy: '', note: '', _new: true};
+/* ----- sales document form (inquiry / quotation / sales order) ----- */
+function newSO(kind = 'QUO') {
+  const r = role(), b = r.branch === 'HO' || !r.branch ? 'HO' : r.branch, c = 'C002', dch = custDch(c);
+  return {id: '', kind, cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(today(), +D.rules.leadDays || 7)), po: '', pl: plForDch(dch), date: ds(today()), user: r.name, state: kind === 'INQ' ? 'Open' : 'Draft', lines: [], ref: '', approvedBy: '', note: '', _new: true};
 }
 V.so = () => {
   let so = state.draft || D.sos.find(s => s.id === state.id);
-  if (!so) return CP('Sales order not found', '', [['Sales Order', 'orders']]);
-  const edit = ['Draft', 'Quotation Sent', 'Rejected'].includes(so.state);
-  const steps = ['Draft', 'Quotation Sent', 'Pending Approval', 'Sales Order', 'Done'];
-  const f = so._new ? {dos: [], invs: [], prs: []} : soFlags(so);
+  if (!so) return CP('Sales document not found', '', [['Sales Orders', 'orders']]);
+  const k = kindOf(so), K = KIND[k], S = sells();
+  const edit = S && (k === 'INQ' ? so.state === 'Open' : ['Draft', 'Quotation Sent', 'Rejected'].includes(so.state));
+  const steps = {INQ: ['Open', 'Quoted'], QUO: ['Draft', 'Quotation Sent', 'Ordered'], SO: ['Draft', 'Pending Approval', 'Sales Order', 'Done']}[k];
+  const f = so._new ? {dos: [], invs: [], prs: [], del: '–', inv: '–'} : soFlags(so);
   const issues = so.lines.length ? checkSO(so) : [];
-  const total = soTotal(so);
-  const c = cust(so.cust);
-  const isQuo = ['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state);
+  const net = Math.round(soTotal(so)), tax = taxOf(net), base = Math.round(soBase(so));
+  const c = cust(so.cust), isSO = k === 'SO', live2 = !so._new;
   let acts = '';
   if (edit) acts += `<button class="btn p" data-act="so-save">Save</button>`;
-  if (so.state === 'Draft' && !so._new) acts += `<button class="btn" data-act="so-send">Send quotation</button>`;
-  if (edit) acts += `<button class="btn g" data-act="so-confirm">Confirm order</button>`;
-  if (so.state === 'Pending Approval') acts += `<button class="btn g" data-act="approve" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled title="Supervisor only"'}>Approve</button><button class="btn d" data-act="reject" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled'}>Reject</button>`;
-  if (['Draft', 'Quotation Sent', 'Pending Approval', 'Rejected'].includes(so.state) && !so._new) acts += `<button class="btn d" data-act="so-cancel">Cancel order</button>`;
-  if (so.state === 'Sales Order' && f.invs.length && f.invs.every(i => i.state === 'Paid') && f.del === 'Delivered') acts += `<button class="btn" data-act="so-done">Mark as done</button>`;
-  if (!so._new && so.lines.length) acts += `<button class="btn" data-act="so-print">Print / PDF</button>`;
-  const tl = [
-    ['Quotation created', !so._new], ['Quotation sent / verified', so.state !== 'Draft' && !so._new],
-    ['Approved & confirmed (stock reserved)', ['Sales Order', 'Done'].includes(so.state)],
-    ...(f.prs.length ? [['MTO production done (' + f.prs.map(p => p.spk || p.id).join(', ') + ')', f.prs.every(p => p.state === 'Production Done')]] : []),
-    ['Goods shipped', f.dos.length > 0 && f.dos.every(d => d.state === 'Delivered') && !f.prs.some(p => p.state !== 'Production Done')],
-    ['Invoice issued', f.invs.length > 0], ['Paid', f.invs.length > 0 && f.invs.every(i => i.state === 'Paid')]];
+  if (k === 'INQ' && so.state === 'Open' && live2 && S) acts += `<button class="btn g" data-act="mk-quo">Create quotation</button>`;
+  if (k === 'QUO' && so.state === 'Draft' && live2 && S) acts += `<button class="btn" data-act="so-send">Send quotation</button>`;
+  if (k === 'QUO' && ['Draft', 'Quotation Sent'].includes(so.state) && live2 && S) acts += `<button class="btn g" data-act="mk-so">Create sales order</button>`;
+  if (isSO && edit) acts += `<button class="btn g" data-act="so-confirm">Confirm order</button>`;
+  if (so.state === 'Pending Approval') acts += `<button class="btn g" data-act="approve" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled title="Supervisor only"'}>Approve / release</button><button class="btn d" data-act="reject" data-id="${esc(so.id)}" ${state.role === 'sup' ? '' : 'disabled'}>Reject</button>`;
+  if (isSO && so.state === 'Sales Order' && (S || state.role === 'gudang') && openLines(so).length) acts += `<button class="btn g" data-act="so-dlv">Create delivery</button>`;
+  if (isSO && so.state === 'Sales Order' && S) acts += `<button class="btn" data-act="so-pf">Pro forma invoice</button><button class="btn" data-act="foc-new" data-so="${esc(so.id)}">Free-of-charge delivery</button>`;
+  const cancellable = live2 && S && (k === 'INQ' ? so.state === 'Open' : k === 'QUO' ? ['Draft', 'Quotation Sent'].includes(so.state) : ['Draft', 'Pending Approval', 'Rejected'].includes(so.state) || (so.state === 'Sales Order' && !so.lines.some(l => l.do)));
+  if (cancellable) acts += `<button class="btn d" data-act="so-cancel">Cancel ${K.toLowerCase()}</button>`;
+  if (isSO && so.state === 'Sales Order' && f.del === 'Delivered' && f.inv === 'Paid') acts += `<button class="btn" data-act="so-done">Mark as done</button>`;
+  if (live2 && so.lines.length) acts += `<button class="btn" data-act="so-print">Print / PDF</button>`;
+  if (live2) acts += `<button class="btn" data-act="flow" data-id="${esc(so.id)}">Document flow</button>`;
+  // preceding documents for the timeline
+  const chain = []; let p = so; while (p && p.ref) { p = doc(p.ref); if (p) chain.unshift(p); }
+  const hasK = x => chain.some(d => kindOf(d) === x);
+  const tl = [];
+  if (hasK('INQ') || k === 'INQ') tl.push(['Inquiry recorded', live2 || k !== 'INQ']);
+  if (k === 'INQ') tl.push(['Quotation created', so.state === 'Quoted']);
+  if (hasK('QUO')) tl.push(['Quotation created & sent', true]);
+  if (k === 'QUO') tl.push(['Quotation created', live2], ['Quotation sent', so.state !== 'Draft' && live2], ['Sales order created', so.state === 'Ordered']);
+  if (isSO) {
+    tl.push(['Order confirmed (availability, credit, stock reserved)', ['Sales Order', 'Done'].includes(so.state)]);
+    if (f.prs.length) tl.push(['MTO production done (' + f.prs.map(x => x.spk || x.id).join(', ') + ')', f.prs.every(x => x.state === 'Production Done')]);
+    tl.push(['Outbound delivery created', so.lines.length > 0 && so.lines.every(l => l.do)], ['Picking & goods issue posted', f.del === 'Delivered'], ['Billing document created', so.lines.length > 0 && so.lines.every(l => l.inv)], ['Paid', f.inv === 'Paid']);
+  }
   const logs = D.logs.filter(l => l.doc === so.id).reverse();
-  const smart = so._new ? '' : `<div class="smart">
+  const smart = !isSO || !live2 ? '' : `<div class="smart">
     <button data-go="deliveries" data-q="${esc(so.id)}"><b>${f.dos.length}</b>Delivery</button>
     <button data-go="mto" data-q="${esc(so.id)}"><b>${f.prs.length}</b>MTO Production</button>
     <button data-go="invoices" data-q="${esc(so.id)}"><b>${f.invs.length}</b>Invoice</button></div>`;
   const opt = (arr, v, lab) => arr.map(x => `<option value="${esc(x.id)}" ${x.id === v ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
+  const sel = (id, key, arr, lab) => edit ? `<select id="${id}" data-k="${key}">${opt(arr, so[key], lab)}</select>` : '';
   const lineRows = so.lines.map((l, i) => {
     const it = item(l.item), lc = lineCalc(l, so.pl);
-    const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Available' || (s.ref === so.id && so.id)) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'].includes(s.loc));
-    const am = availBy(l.item);
-    const availTxt = Object.entries(am).map(([k, n]) => `${loc(k).name}: ${n}`).join(' · ') || 'Out of stock at all locations';
     if (!edit) {
-      const s = l.serial ? ser(l.serial) : null;
-      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – new production</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
+      const s = l.serial ? ser(l.serial) : null, d = l.do ? dlv(l.do) : null;
+      const st = !isSO ? '' : `<div class="avail">${d ? `<a href="#" data-open="do" data-id="${esc(d.id)}">${esc(d.id)}</a> · ${esc(d.state)}` : 'Not delivered'}${l.inv ? ` · <a href="#" data-open="inv" data-id="${esc(l.inv)}">${esc(l.inv)}</a>` : ''}</div>`;
+      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${(i + 1) * 10} · ${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – new production</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}${st}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
     }
-    return `<tr><td><select data-li="${i}" data-k="item" aria-label="Product">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Real-time stock: ${esc(availTxt)}</div></td>
+    const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Available' || (s.ref === so.id && so.id)) && [...SALE_LOCS, 'PRD'].includes(s.loc));
+    const am = availBy(l.item);
+    const availTxt = Object.entries(am).map(([x, n]) => `${loc(x).name}: ${n}`).join(' · ') || 'Out of stock at all locations';
+    return `<tr><td><select data-li="${i}" data-k="item" aria-label="Product">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Availability check: ${esc(availTxt)}</div></td>
       <td><select data-li="${i}" data-k="serial" aria-label="Serial"><option value="__mto" ${l.mto ? 'selected' : ''}>MTO – create new production</option>${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
       <td class="r">${l.mto ? `<input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:80px" aria-label="Estimated weight">` : gr(l.berat)}</td>
       <td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td>
       <td class="r"><input type="number" min="0" max="100" step="0.5" data-li="${i}" data-k="disc" value="${esc(l.disc || 0)}" style="width:64px" aria-label="Discount"></td>
       <td class="r"><b>${rp(lc.sub)}</b></td><td><button class="x" data-del="${i}" aria-label="Remove line">×</button></td></tr>`;
   }).join('');
-  return CP(so._new ? 'New' : esc(so.id), '', [[isQuo ? 'Quotation' : 'Sales Order', isQuo ? 'quotations' : 'orders']]) + `
+  const pf = D.proformas.filter(x => x.so === so.id);
+  return CP(so._new ? 'New' : esc(so.id), '', [[KIND[k] === 'Sales Order' ? 'Sales Orders' : KIND[k] === 'Quotation' ? 'Quotations' : 'Inquiries', KLIST[k]]]) + `
   <div class="bar2"><div class="acts">${acts}</div><div class="status">${steps.map(s => `<span class="${s === so.state || (so.state === 'Rejected' && s === 'Draft') ? 'on' : ''}">${s}</span>`).join('')}</div></div>
   <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px" id="soGrid">
   <div class="card">
     ${smart}
-    <div class="mut small">${isQuo ? 'Quotation' : 'Sales Order'}${so.state === 'Cancelled' ? ' · cancelled' : ''}${so.state === 'Rejected' ? ' · rejected by supervisor, please revise' : ''}</div>
-    <div class="docno">${so._new ? 'New quotation' : esc(so.id)}</div>
+    <div class="mut small">${K}${so.state === 'Cancelled' ? ' · cancelled' : ''}${so.state === 'Rejected' ? ' · rejected by supervisor, please revise' : ''}${so.ref ? ` · with reference to <a href="#" data-open="so" data-id="${esc(so.ref)}">${esc(KIND[kindOf(doc(so.ref))] + ' ' + so.ref)}</a>` : ''}</div>
+    <div class="docno">${so._new ? 'New ' + K.toLowerCase() : esc(so.id)}</div>
     <div class="fields">
-      <div class="f"><label for="fc">Customer</label>${edit ? `<select id="fc" data-k="cust">${opt(D.customers, so.cust, x => x.name)}</select>` : esc(c.name)}</div>
-      <div class="f"><label>Date</label>${fmtD(so.date)}</div>
-      <div class="f"><label for="fb">Sales location</label>${edit ? `<select id="fb" data-k="branch">${opt(D.branches, so.branch, x => x.name)}</select>` : esc(br(so.branch).name)}</div>
-      <div class="f"><label>Pricelist</label>${esc((D.pricelists.find(p => p.id === so.pl) || {}).name)}</div>
+      <div class="f"><label for="fc">Sold-to party</label>${edit ? `<select id="fc" data-k="cust">${opt(D.customers, so.cust, x => x.name)}</select>` : esc(c.name)}</div>
+      <div class="f"><label>Document date</label>${fmtD(so.date)}</div>
+      <div class="f"><label>Sales organization</label>${esc(so.sorg || '1000')} · ${esc(orgName('sorg', so.sorg || '1000'))}</div>
+      <div class="f"><label for="fd">Distribution channel</label>${sel('fd', 'dch', D.org.dch, x => x.id + ' · ' + x.name) || esc((so.dch || custDch(so.cust)) + ' · ' + orgName('dch', so.dch || custDch(so.cust)))}</div>
+      <div class="f"><label for="fv">Division</label>${sel('fv', 'div', D.org.div, x => x.id + ' · ' + x.name) || esc((so.div || '00') + ' · ' + orgName('div', so.div || '00'))}</div>
+      <div class="f"><label for="fb">Sales office</label>${sel('fb', 'branch', D.branches, x => x.name) || esc(br(so.branch).name)}</div>
+      <div class="f"><label for="fs">Shipping point</label>${sel('fs', 'shipPt', D.shipPts, x => x.id + ' · ' + x.name) || esc(so.shipPt + ' · ' + shp(so.shipPt).name)}</div>
+      <div class="f"><label for="fr">Requested delivery date</label>${edit ? `<input id="fr" type="date" data-k="reqDate" value="${esc(so.reqDate || '')}">` : so.reqDate ? fmtD(so.reqDate) : '–'}</div>
+      ${isSO && ['Sales Order', 'Done'].includes(so.state) ? `<div class="f"><label>Confirmed delivery date</label><b>${fmtD(confDate(so))}</b></div>` : ''}
+      <div class="f"><label for="fp">Customer PO no.</label>${edit ? `<input id="fp" data-k="po" value="${esc(so.po || '')}" placeholder="e.g. Group-01">` : esc(so.po || '–')}</div>
+      <div class="f"><label>Pricelist</label>${esc((D.pricelists.find(x => x.id === so.pl) || {}).name)}</div>
       <div class="f"><label>Order type</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (in stock)'}</div>
       <div class="f"><label>Sales</label>${esc(so.user)}</div>
       <div class="f"><label>Credit limit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Cash'}</div>
       <div class="f"><label>Payment terms</label>${c.termin ? c.termin + ' days' : 'Cash'}</div>
       ${so.approvedBy ? `<div class="f"><label>Approved by</label>${esc(so.approvedBy)}</div>` : ''}
+      ${pf.length ? `<div class="f"><label>Pro forma</label>${pf.map(x => `<a href="#" data-act="pf-print" data-id="${esc(x.id)}">${esc(x.id)}</a>`).join(', ')}</div>` : ''}
       <div class="f"><label for="fn">Notes</label>${edit ? `<input id="fn" data-k="note" value="${esc(so.note)}">` : esc(so.note || '–')}</div>
     </div>
     ${edit && issues.length ? issues.map(i => `<div class="alert ${i.lvl}">${esc(i.msg)}</div>`).join('') : ''}
-    ${edit && so.lines.length && !issues.length ? '<div class="alert ok">Price, credit limit and stock validated. The order can be confirmed directly without approval.</div>' : ''}
-    <div class="scroll"><table><thead><tr><th>Product</th><th>Serial FG</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Subtotal</th><th></th></tr></thead>
+    ${edit && so.lines.length && !issues.length && k !== 'INQ' ? '<div class="alert ok">Pricing, PPN, credit limit, availability and delivery date checked. The order can be confirmed directly without approval.</div>' : ''}
+    <div class="scroll"><table><thead><tr><th>Product</th><th>Serial FG${isSO && !edit ? ' / delivery' : ''}</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Net value</th><th></th></tr></thead>
     <tbody>${lineRows || `<tr><td colspan="8" class="mut">No lines yet. ${edit ? 'Add products below.' : ''}</td></tr>`}</tbody></table></div>
-    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select product">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Add product</button>${sells() ? `<label class="btn" title="Photo of a handwritten or printed customer order">Scan order photo (OCR)<input type="file" accept="image/*" data-ocr="1" hidden></label>` : ''}</div>` : ''}
-    <div class="tot"><div><span class="mut">Total before discount</span><span>${rp(so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0))}</span></div><div class="big"><span>Total</span><span>${rp(total)}</span></div></div>
-    <p class="small mut">Price = weight × price per gram for the karat and pricelist + making fee, less discount.</p>
+    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select product">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Add product</button>${S ? `<label class="btn" title="Photo of a handwritten or printed customer order">Scan order photo (OCR)<input type="file" accept="image/*" data-ocr="1" hidden></label>` : ''}</div>` : ''}
+    <div class="tot"><div><span class="mut">Gross value</span><span>${rp(base)}</span></div><div><span class="mut">Discount</span><span>– ${rp(base - net)}</span></div><div><span class="mut">Net value (DPP)</span><span>${rp(net)}</span></div><div><span class="mut">PPN ${esc(D.rules.ppn)}%</span><span>${rp(tax)}</span></div><div class="big"><span>Total</span><span>${rp(net + tax)}</span></div></div>
+    <p class="small mut">Price = weight × price per gram for the karat and pricelist (from the distribution channel) + making fee, less discount, plus PPN.</p>
   </div>
   <div class="grid" style="align-content:start">
-    <div class="card"><h3 style="margin-bottom:8px;font-size:16px">Order status</h3><ul class="tl">${tl.map(([t, d]) => `<li class="${d ? 'd' : ''}">${esc(t)}</li>`).join('')}</ul></div>
-    ${so._new ? '<div class="card small mut">Save the quotation first to upload attachments (customer PO, receipts, ID).</div>' : attCard(so.id)}
+    <div class="card"><h3 style="margin-bottom:8px;font-size:16px">Status</h3><ul class="tl">${tl.map(([t, d]) => `<li class="${d ? 'd' : ''}">${esc(t)}</li>`).join('')}</ul></div>
+    ${so._new ? '<div class="card small mut">Save the document first to upload attachments (customer PO, receipts, ID).</div>' : attCard(so.id)}
     <div class="card chat"><h3 style="margin-bottom:6px;font-size:16px">Document history</h3>${logs.map(l => `<div><b>${esc(l.user)}</b> <span class="mut">${fmtT(l.t)}</span><br>${esc(l.msg)}</div>`).join('') || '<div class="mut">No activity yet.</div>'}</div>
   </div></div>`;
 }
@@ -996,7 +1238,7 @@ V.pos = () => {
   const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
   const stock = D.serials.filter(s => s.loc === l.id && s.status === 'Available' && !P.cart.some(c => c.serial === s.id));
   const plid = plFor(P.cust).id;
-  const total = P.cart.reduce((a, c) => a + lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub, 0);
+  const net = P.cart.reduce((a, c) => a + Math.round(lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub), 0), tax = taxOf(net), total = net + tax;
   return CP(`POS Cashier · ${esc(br(P.branch).name)}`, `<span class="mut small">${esc(open.id)} · opened ${fmtT(open.opened)}</span><button class="btn" data-act="pos-close">Close session</button>`) + `
   <div class="pos">
     <div class="card">
@@ -1009,7 +1251,7 @@ V.pos = () => {
       <div class="scroll"><table><thead><tr><th>Item</th><th class="r">Weight</th><th class="r">Price</th><th></th></tr></thead><tbody>
       ${P.cart.map((c, i) => `<tr><td><b>${esc(item(c.item).name)}</b><div class="avail">${esc(c.serial)}</div></td><td class="r">${gr(c.berat)}</td><td class="r">${rp(lineCalc({item: c.item, berat: c.berat, qty: 1, disc: c.disc}, plid).sub)}</td><td><button class="x" data-cdel="${i}" aria-label="Remove">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="mut">Cart is empty. Scan a barcode to add items.</td></tr>'}
       </tbody></table></div>
-      <div class="tot" style="justify-content:stretch"><div class="big" style="grid-template-columns:1fr auto"><span style="text-align:left">Total</span><span>${rp(total)}</span></div></div>
+      <div class="tot" style="justify-content:stretch"><div style="grid-template-columns:1fr auto"><span class="mut" style="text-align:left">Subtotal (DPP)</span><span>${rp(net)}</span></div><div style="grid-template-columns:1fr auto"><span class="mut" style="text-align:left">PPN ${esc(D.rules.ppn)}%</span><span>${rp(tax)}</span></div><div class="big" style="grid-template-columns:1fr auto"><span style="text-align:left">Total</span><span>${rp(total)}</span></div></div>
       <div class="pay">${['Cash', 'Transfer', 'EDC / Card', 'Credit'].map(m => `<button class="${P.method === m ? 'on' : ''}" data-pm="${m}">${m}</button>`).join('')}</div>
       ${P.method === 'Credit' && !cust(P.cust).limit ? '<div class="alert b">This customer has no credit limit.</div>' : ''}
       <button class="btn g" data-act="pos-pay" ${P.cart.length ? '' : 'disabled'} style="min-height:50px;font-size:16px">Pay ${rp(total)}</button>
@@ -1024,45 +1266,122 @@ V.posorders = () => { const rows = flt([...D.posOrders].reverse(), p => p.id + b
   ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td><td>${docs(p)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No transactions yet.</td></tr>'}</tbody></table></div></div>`; };
 
 /* ----- Delivery ----- */
-V.deliveries = () => { const rows = flt([...D.dos].reverse(), d => d.id + d.so + cust(d.cust).name + d.state);
-  return CP('Delivery Order', SR('Search DO, SO, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Source</th><th>Customer</th><th>Date</th><th>Item</th><th>Status</th></tr></thead><tbody>
-  ${rows.map(d => `<tr class="click" data-open="do" data-id="${esc(d.id)}"><td><b>${esc(d.id)}</b></td><td>${esc(d.so)}</td><td>${esc(cust(d.cust).name)}</td><td>${fmtD(d.date)}</td><td>${d.lines.length}</td><td>${tagState(d.state)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">No delivery orders yet.</td></tr>'}</tbody></table></div></div>`; };
-V.do = () => {
-  const d = D.dos.find(x => x.id === state.id); if (!d) return CP('DO not found', '', [['Delivery Order', 'deliveries']]);
-  const done = d.state === 'Delivered', all = d.lines.every(l => l.ok), canG = state.role === 'gudang';
-  return CP(esc(d.id), '', [['Delivery Order', 'deliveries']]) + `
-  <div class="bar2"><div class="acts">${!done ? `<button class="btn g" data-act="do-validate" ${all && canG ? '' : 'disabled'}>Validate delivery</button>` : ''}</div><div class="status">${['Ready to Pick', 'Delivered'].map(s => `<span class="${s === d.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
-  ${!done && !canG ? '<div class="alert w">Picking and validation are done by the Inventory role. Sign out and sign in with the Inventory account to try it.</div>' : ''}
-  <div class="card"><div class="docno">${esc(d.id)}</div><div class="fields"><div class="f"><label>Source</label><a href="#" data-open="so" data-id="${esc(d.so)}">${esc(d.so)}</a></div><div class="f"><label>Customer</label>${esc(cust(d.cust).name)}</div><div class="f"><label>Date</label>${fmtD(d.date)}</div></div>
-  ${!done ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan the FG serial picked from the shelf, then press Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
-  <div class="scroll"><table><thead><tr><th>Product</th><th>Reserved serial</th><th>Location</th><th class="r">Weight</th><th>Source SPK</th><th>Picking</th></tr></thead><tbody>
-  ${d.lines.map(l => { const s = ser(l.serial); return `<tr><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b></td><td>${done ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Scanned</span>' : `<span class="tag w">Pending</span>${canG && !done ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulate scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
-  <p class="small mut">The system rejects serials that do not match the reservation, so shipped goods always match the order and their SPK history is recorded.</p></div>`;
+V.deliveries = () => { const rows = flt([...D.dos].reverse(), d => d.id + (d.sos || []).join(' ') + d.so + cust(d.cust).name + d.state + d.type + (d.inv || ''));
+  const canD = state.role === 'gudang' || sells();
+  return CP('Outbound Deliveries', SR('Search DO, SO, customer…') + (canD ? '<button class="btn" data-act="foc-new">+ Delivery without reference</button>' : '') + (can('duelist') ? '<button class="btn p" data-go="duelist">Delivery due list</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Type</th><th>Reference</th><th>Customer</th><th>Shipping point</th><th>Date</th><th class="r">Items</th><th>Status</th><th>Billing</th></tr></thead><tbody>
+  ${rows.map(d => `<tr class="click" data-open="do" data-id="${esc(d.id)}"><td><b>${esc(d.id)}</b></td><td class="small">${esc(d.type)}</td><td>${esc((d.sos || []).join(', ') || '–')}</td><td>${esc(cust(d.cust).name)}</td><td class="small">${esc(d.shipPt)}</td><td>${fmtD(d.date)}</td><td class="r">${d.lines.length}</td><td>${tagState(d.state)}</td><td class="small">${d.type !== 'Standard' ? 'Not relevant' : d.inv ? esc(d.inv) : d.state === 'Goods Issued' ? tagState('Not billed') : '–'}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">No deliveries yet.</td></tr>'}</tbody></table></div></div>`; };
+
+// delivery due list: open sales order lines due by the selection date (worklist for creating deliveries)
+V.duelist = () => {
+  const F = state.dl || (state.dl = {sp: '', date: ds(addDays(today(), 7))});
+  const rows = D.sos.filter(s => kindOf(s) === 'SO' && s.state === 'Sales Order').flatMap(s => openLines(s).map(x => ({...x, due: confDate(s)})))
+    .filter(x => (!F.sp || x.so.shipPt === F.sp) && x.due <= F.date).sort((a, b) => a.due < b.due ? -1 : 1);
+  const canG = state.role === 'gudang';
+  return CP('Delivery Due List', canG ? '<button class="btn" data-act="foc-new">+ Delivery without reference</button>' : '') + `<div class="card" style="margin-bottom:14px"><div class="fields" style="margin:0"><div class="f"><label for="dlSp">Shipping point</label><select id="dlSp"><option value="">All shipping points</option>${D.shipPts.map(p => `<option value="${p.id}" ${p.id === F.sp ? 'selected' : ''}>${p.id} · ${esc(p.name)}</option>`).join('')}</select></div><div class="f"><label for="dlDate">Selection date (deliveries due by)</label><input id="dlDate" type="date" value="${esc(F.date)}"></div></div>
+  <p class="small mut" style="margin:6px 0 0">Select the lines to ship. Lines of the same customer and shipping point are combined into one outbound delivery (order combination); leave lines unticked to ship them later (partial delivery).</p></div>
+  <div class="card"><div class="scroll"><table><thead><tr><th></th><th>Sales order</th><th>Customer</th><th>Item</th><th>Serial</th><th>Location</th><th>Shipping point</th><th>Due (confirmed)</th></tr></thead><tbody>
+  ${rows.map(x => { const s = ser(x.l.serial); return `<tr><td><input type="checkbox" class="dlsel" value="${esc(x.so.id)}|${x.i}" ${canG ? 'checked' : 'disabled'} aria-label="Select line"></td><td><a href="#" data-open="so" data-id="${esc(x.so.id)}"><b>${esc(x.so.id)}</b></a></td><td>${esc(cust(x.so.cust).name)}</td><td>${esc(item(x.l.item).name)}</td><td>${esc(x.l.serial)}</td><td class="small">${esc(loc(s.loc).name)}</td><td>${esc(x.so.shipPt)}</td><td>${fmtD(x.due)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="mut">No sales order lines are due for delivery by this date.</td></tr>'}</tbody></table></div>
+  ${rows.length ? `<div class="acts" style="margin-top:10px"><button class="btn g" data-act="dl-create" ${canG ? '' : 'disabled title="Inventory only"'}>Create deliveries for selected lines</button></div>` : ''}
+  ${canG ? '' : '<div class="alert w">Deliveries from this worklist are created by the Inventory role.</div>'}</div>`;
 };
+
+V.do = () => {
+  const d = D.dos.find(x => x.id === state.id); if (!d) return CP('Delivery not found', '', [['Outbound Deliveries', 'deliveries']]);
+  const gi = d.state === 'Goods Issued', canG = state.role === 'gudang', canF = state.role === 'fin', billRel = d.type === 'Standard';
+  let acts = '';
+  if (!gi) acts += `<button class="btn g" data-act="do-gi" ${d.state === 'Picked' && canG ? '' : 'disabled'}>Post goods issue</button>`;
+  if (gi && billRel && !d.inv) acts += `<button class="btn g" data-act="do-bill" ${canF ? '' : 'disabled title="Finance only"'}>Create invoice</button>`;
+  acts += `<button class="btn" data-act="flow" data-id="${esc(d.id)}">Document flow</button>`;
+  const g = d.gi ? D.gis.find(x => x.id === d.gi) : null;
+  return CP(esc(d.id), '', [['Outbound Deliveries', 'deliveries']]) + `
+  <div class="bar2"><div class="acts">${acts}</div><div class="status">${['Ready to Pick', 'Picked', 'Goods Issued'].map(s => `<span class="${s === d.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  ${!gi && !canG ? '<div class="alert w">Picking and goods issue are done by the Inventory role. Sign out and sign in with the Inventory account to try it.</div>' : ''}
+  ${d.state === 'Picked' ? '<div class="alert ok">Picking complete: picked quantity equals delivery quantity. Goods issue can now be posted.</div>' : ''}
+  <div class="card"><div class="mut small">Outbound delivery · ${esc(d.type)}</div><div class="docno">${esc(d.id)}</div><div class="fields">
+    <div class="f"><label>Reference</label>${(d.sos || []).length ? d.sos.map(s => `<a href="#" data-open="so" data-id="${esc(s)}">${esc(s)}</a>`).join(', ') : 'Without reference'}</div>
+    <div class="f"><label>Ship-to party</label>${esc(cust(d.cust).name)}</div>
+    <div class="f"><label>Shipping point</label>${esc(d.shipPt)} · ${esc(shp(d.shipPt).name)}</div>
+    <div class="f"><label>Delivery date</label>${fmtD(d.date)}</div>
+    <div class="f"><label>Planned goods issue</label>${fmtD(d.plannedGI || d.date)}</div>
+    <div class="f"><label>Goods issue</label>${g ? `${esc(g.id)} · ${fmtD(g.date)} · ${rp(g.value)}` : 'Not posted'}</div>
+    <div class="f"><label>Billing status</label>${!billRel ? 'Not billing-relevant' : d.inv ? `<a href="#" data-open="inv" data-id="${esc(d.inv)}">${esc(d.inv)}</a>` : gi ? 'In the billing due list' : 'Billing after goods issue'}</div>
+    ${d.reason ? `<div class="f"><label>Reason</label>${esc(d.reason)}</div>` : ''}</div>
+  ${!gi && d.state === 'Ready to Pick' ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan the FG serial picked from the shelf, then press Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
+  <div class="scroll"><table><thead><tr><th>Item</th><th>Product</th><th>Serial</th><th>Source</th><th>Location</th><th class="r">Weight</th><th>Source SPK</th><th>Picking</th></tr></thead><tbody>
+  ${d.lines.map((l, k) => { const s = ser(l.serial); return `<tr><td>${(k + 1) * 10}</td><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b></td><td class="small">${esc(l.so || '–')}</td><td>${gi ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Picked</span>' : `<span class="tag w">Pending</span>${canG && !gi ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulate scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
+  <p class="small mut">The system rejects serials that do not match the delivery, so shipped goods always match the order. Goods issue reduces warehouse stock and posts the inventory value to cost of goods sold.</p></div>`;
+};
+
+V.gis = () => { const rows = flt([...D.gis].reverse(), g => g.id + g.do + g.pos + cust(g.cust).name);
+  return CP('Goods Issues', SR('Search GI, delivery, POS, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Delivery / POS</th><th>Customer</th><th class="r">Items</th><th class="r">Inventory value</th><th>Accounting</th></tr></thead><tbody>
+  ${rows.map(g => `<tr><td><b>${esc(g.id)}</b></td><td>${fmtD(g.date)}</td><td>${g.do ? `<a href="#" data-open="do" data-id="${esc(g.do)}">${esc(g.do)}</a>` : esc(g.pos)}</td><td>${esc(cust(g.cust).name)}</td><td class="r">${g.lines.length}</td><td class="r">${rp(g.value)}</td><td class="small">${esc(D.journals.filter(j => j.ref === g.id).map(j => j.id).join(', '))}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No goods issues yet.</td></tr>'}</tbody></table></div></div>
+  <p class="small mut">Each goods issue: stock reduced by the delivery quantity, Dr Cost of goods sold / Cr Finished goods inventory at standard cost, recorded in the document flow.</p>`; };
 
 /* ----- MTO ----- */
 V.mto = () => { const rows = flt([...D.prs].reverse(), p => p.id + p.so + item(p.item).name + p.state + p.spk);
   return CP('Production Requests (MTO)', SR('Search number, SO, SPK…')) + `<p class="small mut" style="margin-top:-6px">Simulation of the PPIC/production side for the integration demo; the production process is outside the blueprint scope.</p>${state.role === 'ppic' ? '' : `<div class="alert w">You are signed in as <b>${esc(role().name)}</b>. Issuing SPKs and receiving FG are done by the Production Planning role. Sign out and sign in with the Production Planning account to try it.</div>`}<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Sales order</th><th>Product</th><th class="r">Est. weight</th><th>Needed by</th><th>SPK</th><th>Status</th><th></th></tr></thead><tbody>
   ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td><a href="#" data-open="so" data-id="${esc(p.so)}">${esc(p.so)}</a></td><td>${esc(item(p.item).name)}</td><td class="r">${gr(p.berat)}</td><td>${fmtD(p.need)}</td><td>${esc(p.spk || '–')}</td><td>${tagState(p.state)}</td><td class="r">${p.state === 'Requested' ? `<button class="btn" data-act="mto-start" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Production Planning only"'}>Issue SPK</button>` : p.state === 'In Production' ? `<button class="btn g" data-act="mto-done" data-id="${esc(p.id)}" ${state.role === 'ppic' ? '' : 'disabled title="Production Planning only"'}>Complete & receive FG</button>` : `<a href="#" data-trace="${esc(p.serial)}">${esc(p.serial)}</a>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No production requests yet.</td></tr>'}</tbody></table></div></div>`; };
 
-/* ----- Invoices ----- */
-V.invoices = () => { const rows = flt([...D.invoices].reverse(), i => i.id + (i.so || i.pos) + cust(i.cust).name + i.state);
-  return CP('Invoice', SR('Search invoice, SO, POS, customer…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Source</th><th>Customer</th><th>Date</th><th>Due date</th><th class="r">Total</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>
-  ${rows.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td>${esc(i.so || i.pos)}</td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}</td><td class="r">${rp(i.total)}</td><td class="r">${rp(i.total - i.paid)}</td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No invoices yet.</td></tr>'}</tbody></table></div></div>`; };
+/* ----- Billing & accounting ----- */
+const INVK = {INV: 'Invoice', DM: 'Debit memo'};
+V.billing = () => {
+  const rows = D.dos.filter(d => d.type === 'Standard' && d.state === 'Goods Issued' && !d.inv), canF = state.role === 'fin';
+  return CP('Billing Due List') + `<p class="small mut" style="margin-top:-6px">Deliveries with goods issue posted that are not billed yet. Bill them one by one, combine several deliveries into a collective invoice per customer (deliveries of different customers are split into separate invoices), or run billing for the whole list as a background job.</p>
+  <div class="card"><div class="scroll"><table><thead><tr><th></th><th>Delivery</th><th>Sales order(s)</th><th>Customer</th><th>Goods issue</th><th class="r">Items</th><th class="r">Net value</th><th class="r">Incl. PPN</th></tr></thead><tbody>
+  ${rows.map(d => { const n = doNet(d), g = D.gis.find(x => x.id === d.gi); return `<tr><td><input type="checkbox" class="bsel" value="${esc(d.id)}" ${canF ? 'checked' : 'disabled'} aria-label="Select delivery"></td><td><a href="#" data-open="do" data-id="${esc(d.id)}"><b>${esc(d.id)}</b></a></td><td>${esc(d.sos.join(', '))}</td><td>${esc(cust(d.cust).name)}</td><td>${g ? esc(g.id) + ' · ' + fmtD(g.date) : '–'}</td><td class="r">${d.lines.length}</td><td class="r">${rp(n)}</td><td class="r">${rp(n + taxOf(n))}</td></tr>`; }).join('') || '<tr><td colspan="8" class="mut">Nothing to bill: every delivery with goods issue has a billing document.</td></tr>'}</tbody></table></div>
+  ${rows.length ? `<div class="acts" style="margin-top:10px"><button class="btn g" data-act="bill-sel" data-coll="1" ${canF ? '' : 'disabled'}>Collective invoice (selected)</button><button class="btn" data-act="bill-sel" ${canF ? '' : 'disabled'}>One invoice per delivery (selected)</button><button class="btn" data-act="bill-all" ${canF ? '' : 'disabled'}>Run billing for all (background)</button></div>` : ''}
+  ${canF ? '' : '<div class="alert w">Billing documents are created by the Finance role.</div>'}</div>`;
+};
+V.invoices = () => { const rows = flt([...D.invoices].reverse(), i => i.id + (i.sos || []).join(' ') + (i.so || '') + (i.pos || '') + (i.dos || []).join(' ') + cust(i.cust).name + i.state + (i.ref || ''));
+  return CP('Invoices', SR('Search invoice, SO, DO, POS, customer…') + (can('billing') ? '<button class="btn p" data-go="billing">Billing due list</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Type</th><th>Reference</th><th>Customer</th><th>Date</th><th>Due date</th><th class="r">Net</th><th class="r">PPN</th><th class="r">Total</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>
+  ${rows.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td class="small">${INVK[i.kind || 'INV']}</td><td class="small">${esc(i.ref || (i.dos || []).join(', ') || i.so || i.pos)}</td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}</td><td class="r">${rp(i.net ?? i.total)}</td><td class="r">${rp(i.tax || 0)}</td><td class="r">${rp(i.total)}</td><td class="r">${live(i) ? rp(bal(i)) : '–'}</td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="11" class="mut">No invoices yet.</td></tr>'}</tbody></table></div></div>`; };
 V.inv = () => {
-  const i = D.invoices.find(x => x.id === state.id); if (!i) return CP('Invoice not found', '', [['Invoice', 'invoices']]);
-  const pays = D.payments.filter(p => p.inv === i.id), canF = state.role === 'fin';
-  return CP(esc(i.id), '', [['Invoice', 'invoices']]) + `<div class="bar2"><div class="acts">${i.state !== 'Paid' ? `<button class="btn g" data-act="inv-pay" ${canF ? '' : 'disabled title="Finance only"'}>Record payment</button>` : ''}</div><div class="status">${['Unpaid', 'Partial', 'Paid'].map(s => `<span class="${s === i.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
-  ${i.state !== 'Paid' && !canF ? '<div class="alert w">Payments are recorded by the Finance (AR) role.</div>' : ''}
-  <div class="card"><div class="docno">${esc(i.id)}</div><div class="fields"><div class="f"><label>Customer</label>${esc(cust(i.cust).name)}</div><div class="f"><label>Source</label>${i.so ? `<a href="#" data-open="so" data-id="${esc(i.so)}">${esc(i.so)}</a>` : esc(i.pos)}</div><div class="f"><label>Date</label>${fmtD(i.date)}</div><div class="f"><label>Due date</label>${fmtD(i.due)}</div></div>
-  <div class="scroll"><table><thead><tr><th>Product</th><th>Serial</th><th class="r">Amount</th></tr></thead><tbody>${i.lines.map(l => `<tr><td>${esc(item(l.item).name)}</td><td><a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a></td><td class="r">${rp(l.sub)}</td></tr>`).join('')}</tbody></table></div>
-  <div class="tot"><div class="big"><span>Total</span><span>${rp(i.total)}</span></div><div><span class="mut">Paid</span><span>${rp(i.paid)}</span></div><div><span class="mut">Remaining balance</span><span><b>${rp(i.total - i.paid)}</b></span></div></div>
-  ${pays.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Payments</h3><table><tbody>${pays.map(p => `<tr><td>${esc(p.id)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+  const i = D.invoices.find(x => x.id === state.id); if (!i) return CP('Invoice not found', '', [['Invoices', 'invoices']]);
+  const pays = D.payments.filter(p => p.inv === i.id), canF = state.role === 'fin', cms = D.memos.filter(m => m.inv === i.id), dms = D.invoices.filter(x => x.ref === i.id);
+  const ok = live(i), K = INVK[i.kind || 'INV'];
+  let acts = '';
+  if (ok && bal(i) > 1) acts += `<button class="btn g" data-act="inv-pay" ${canF ? '' : 'disabled title="Finance only"'}>Record payment</button>`;
+  if (ok && i.kind !== 'DM' && i.lines.some(l => !l.cm)) acts += `<button class="btn" data-act="inv-cm" ${canF ? '' : 'disabled'}>Credit memo</button>`;
+  if (ok && i.kind !== 'DM') acts += `<button class="btn" data-act="inv-dm" ${canF ? '' : 'disabled'}>Debit memo</button>`;
+  if (ok && !i.paid && !i.credit && !i.pos) acts += `<button class="btn d" data-act="inv-cancel" ${canF ? '' : 'disabled'}>Cancel invoice</button>`;
+  acts += `<button class="btn" data-act="inv-print">Print / PDF</button><button class="btn" data-act="flow" data-id="${esc(i.id)}">Document flow</button>`;
+  const steps = ok ? ['Unpaid', 'Partial', 'Paid'] : ['Cancelled'];
+  return CP(esc(i.id), '', [['Invoices', 'invoices']]) + `<div class="bar2"><div class="acts">${acts}</div><div class="status">${steps.map(s => `<span class="${s === i.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
+  ${ok && !canF ? '<div class="alert w">Payments, memos and cancellations are recorded by the Finance (AR) role.</div>' : ''}
+  ${!ok ? `<div class="alert b">Cancelled on ${fmtD(i.cancelled)} by ${esc(i.cancelDoc)}. The accounting document was reversed and the deliveries are back in the billing due list.</div>` : ''}
+  ${ok && bal(i) < -1 ? `<div class="alert w">Customer credit of ${rp(-bal(i))} after the credit memo: refund it or offset it against the next invoice.</div>` : ''}
+  <div class="card"><div class="mut small">${K} · company code ${esc(D.org.cc.id)}</div><div class="docno">${esc(i.id)}</div><div class="fields"><div class="f"><label>Bill-to party</label>${esc(cust(i.cust).name)}</div>
+  <div class="f"><label>Reference</label>${i.ref ? `<a href="#" data-open="inv" data-id="${esc(i.ref)}">${esc(i.ref)}</a>` : (i.dos || []).length ? i.dos.map(x => `<a href="#" data-open="do" data-id="${esc(x)}">${esc(x)}</a>`).join(', ') : esc(i.pos || '–')}</div>
+  <div class="f"><label>Sales order(s)</label>${(i.sos || []).length ? i.sos.map(x => `<a href="#" data-open="so" data-id="${esc(x)}">${esc(x)}</a>`).join(', ') : '–'}</div>
+  <div class="f"><label>Billing date</label>${fmtD(i.date)}</div><div class="f"><label>Due date</label>${fmtD(i.due)}</div>
+  <div class="f"><label>Accounting document</label>${esc(D.journals.filter(j => j.ref === i.id).map(j => j.id).join(', ') || '–')}</div></div>
+  <div class="scroll"><table><thead><tr><th>Item</th><th>Description</th><th>Serial</th><th class="r">Net value</th><th></th></tr></thead><tbody>${i.lines.map((l, k) => `<tr><td>${(k + 1) * 10}</td><td>${esc(l.desc || item(l.item).name)}</td><td>${l.serial ? `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>` : '–'}</td><td class="r">${rp(l.sub)}</td><td class="small">${l.cm ? 'Credited ' + esc(l.cm) : ''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tot">${i.disc ? `<div><span class="mut">Gross value</span><span>${rp(i.base)}</span></div><div><span class="mut">Discount</span><span>– ${rp(i.disc)}</span></div>` : ''}<div><span class="mut">Net value (DPP)</span><span>${rp(i.net ?? i.total)}</span></div><div><span class="mut">PPN ${esc(D.rules.ppn)}%</span><span>${rp(i.tax || 0)}</span></div><div class="big"><span>Total</span><span>${rp(i.total)}</span></div><div><span class="mut">Paid</span><span>${rp(i.paid)}</span></div>${i.credit ? `<div><span class="mut">Credit memos</span><span>– ${rp(i.credit)}</span></div>` : ''}<div><span class="mut">Remaining balance</span><span><b>${ok ? rp(bal(i)) : '–'}</b></span></div></div>
+  ${pays.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Payments</h3><table><tbody>${pays.map(p => `<tr><td>${esc(p.id)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${cms.length || dms.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Credit & debit memos</h3><table><tbody>${cms.map(m => `<tr><td>${esc(m.id)}</td><td>Credit memo</td><td>${fmtD(m.date)}</td><td class="small">${esc(m.reason)}${m.restock ? ' · goods returned to stock' : ''}</td><td class="r">– ${rp(m.total)}</td></tr>`).join('')}${dms.map(m => `<tr><td><a href="#" data-open="inv" data-id="${esc(m.id)}">${esc(m.id)}</a></td><td>Debit memo</td><td>${fmtD(m.date)}</td><td class="small">${esc(m.lines[0].desc)}</td><td class="r">${rp(m.total)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+};
+V.memos = () => {
+  const rows = flt([...D.memos.map(m => ({...m, t: 'Credit memo', ref: m.inv, sign: -1})), ...D.invoices.filter(i => i.kind === 'DM').map(m => ({...m, t: 'Debit memo', reason: m.lines[0].desc, sign: 1}))].sort((a, b) => a.date < b.date ? 1 : -1), m => m.id + m.ref + cust(m.cust).name + m.reason);
+  return CP('Credit & Debit Memos', SR('Search memo, invoice, customer…')) + `<p class="small mut" style="margin-top:-6px">Create them from an invoice. A credit memo reduces receivables (returns, damaged goods, price complaints); a debit memo bills an extra charge.</p><div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Type</th><th>Invoice</th><th>Customer</th><th>Date</th><th>Reason</th><th class="r">Net</th><th class="r">PPN</th><th class="r">Total</th></tr></thead><tbody>
+  ${rows.map(m => `<tr><td><b>${esc(m.id)}</b></td><td>${m.t}</td><td><a href="#" data-open="inv" data-id="${esc(m.ref)}">${esc(m.ref)}</a></td><td>${esc(cust(m.cust).name)}</td><td>${fmtD(m.date)}</td><td class="small">${esc(m.reason)}${m.restock ? ' · returned to stock' : ''}</td><td class="r">${rp(m.sign * m.net)}</td><td class="r">${rp(m.sign * m.tax)}</td><td class="r"><b>${rp(m.sign * m.total)}</b></td></tr>`).join('') || '<tr><td colspan="9" class="mut">No memos yet.</td></tr>'}</tbody></table></div></div>`;
+};
+V.journal = () => {
+  const rows = flt([...D.journals].reverse(), j => j.id + j.ref + j.text + j.lines.map(l => l.acc + accName(l.acc)).join(' '));
+  return CP('Journal Entries', SR('Search entry, reference, account…') + XBTN('journal')) + `<p class="small mut" style="margin-top:-6px">Accounting documents posted automatically by goods issues, billing, payments, memos and cancellations (account determination). Company code ${esc(D.org.cc.id)} · ${esc(D.org.cc.name)}.</p><div class="card"><div class="scroll"><table><thead><tr><th>Entry</th><th>Date</th><th>Reference</th><th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
+  ${rows.slice(0, 150).map(j => j.lines.map((l, k) => `<tr${k === 0 ? ' style="border-top:2px solid var(--line)"' : ''}><td>${k === 0 ? `<b>${esc(j.id)}</b><div class="avail">${esc(j.text)}</div>` : ''}</td><td>${k === 0 ? fmtD(j.date) : ''}</td><td>${k === 0 ? `<a href="#" data-act="flow" data-id="${esc(j.ref)}">${esc(j.ref)}</a>` : ''}</td><td>${esc(l.acc)} · ${esc(accName(l.acc))}</td><td class="r">${l.dr ? rp(l.dr) : ''}</td><td class="r">${l.cr ? rp(l.cr) : ''}</td></tr>`).join('')).join('') || '<tr><td colspan="6" class="mut">No journal entries yet.</td></tr>'}</tbody></table></div>${rows.length > 150 ? `<p class="small mut">Showing the latest 150 of ${rows.length} entries; export to Excel for all.</p>` : ''}</div>`;
+};
+V.ledger = () => {
+  const t = {}; D.journals.forEach(j => j.lines.forEach(l => { const a = t[l.acc] = t[l.acc] || {dr: 0, cr: 0}; a.dr += l.dr; a.cr += l.cr; }));
+  const dr = Object.values(t).reduce((a, x) => a + x.dr, 0), cr = Object.values(t).reduce((a, x) => a + x.cr, 0);
+  return CP('Trial Balance') + `<div class="card"><div class="scroll"><table><thead><tr><th>Account</th><th>Name</th><th>Type</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead><tbody>
+  ${D.coa.filter(a => t[a.id]).map(a => `<tr><td>${a.id}</td><td><b>${esc(a.name)}</b></td><td class="small">${a.type}</td><td class="r">${rp(t[a.id].dr)}</td><td class="r">${rp(t[a.id].cr)}</td><td class="r"><b>${rp(t[a.id].dr - t[a.id].cr)}</b></td></tr>`).join('')}
+  <tr style="border-top:2px solid var(--ink)"><td colspan="3"><b>Total</b></td><td class="r"><b>${rp(dr)}</b></td><td class="r"><b>${rp(cr)}</b></td><td class="r">${Math.abs(dr - cr) < 1 ? tagState('OK') : tagState('Unbalanced')}</td></tr></tbody></table></div>
+  <p class="small mut">Balance = debit − credit. Revenue and liability accounts show negative balances (credit side).</p></div>`;
 };
 V.aging = () => {
   const B = ['Not yet due', '1–30 days', '31–60 days', '> 60 days'];
   const rows = {};
-  D.invoices.filter(i => i.state !== 'Paid').forEach(i => { const late = Math.floor((today() - new Date(i.due + 'T00:00:00')) / 864e5); const b = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3; rows[i.cust] = rows[i.cust] || [0, 0, 0, 0]; rows[i.cust][b] += i.total - i.paid; });
+  D.invoices.filter(i => live(i) && bal(i) > 1).forEach(i => { const late = Math.floor((today() - new Date(i.due + 'T00:00:00')) / 864e5); const b = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3; rows[i.cust] = rows[i.cust] || [0, 0, 0, 0]; rows[i.cust][b] += bal(i); });
   const tot = [0, 0, 0, 0]; Object.values(rows).forEach(r => r.forEach((v, k) => tot[k] += v));
   return CP('AR Aging') + `<div class="grid g4" style="margin-bottom:14px">${B.map((b, k) => `<div class="card kpi ${k === 0 ? 'hi' : ''}"><div class="mut small">${b}</div><div class="n">${rp(tot[k])}</div></div>`).join('')}</div>
   <div class="card"><div class="scroll"><table><thead><tr><th>Customer</th>${B.map(b => `<th class="r">${b}</th>`).join('')}<th class="r">Total</th><th class="r">Limit</th></tr></thead><tbody>
@@ -1101,12 +1420,13 @@ V.trace = () => {
 };
 V.salesrep = () => {
   const days = [...Array(14)].map((_, k) => ds(addDays(today(), k - 13)));
-  const so = days.map(d => D.invoices.filter(i => i.date === d && i.so).reduce((a, i) => a + i.total, 0));
-  const pos = days.map(d => D.invoices.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.total, 0));
+  const R = salesRows();
+  const so = days.map(d => R.filter(i => i.date === d && !i.pos).reduce((a, i) => a + i.net, 0));
+  const pos = days.map(d => R.filter(i => i.date === d && i.pos).reduce((a, i) => a + i.net, 0));
   const max = Math.max(1, ...days.map((_, k) => so[k] + pos[k]));
-  const byCust = {}; D.invoices.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.total);
-  return CP('Sales Analysis', XBTN('salesrep')) + `<div class="card" style="margin-bottom:14px"><h3>Sales in the last 14 days</h3><p class="small mut" style="margin:4px 0 12px">Dark = sales orders, gold = store/branch/event POS</p>
-  ${days.map((d, k) => `<div class="bar"><span>${fmtD(d)}</span><span class="t" style="display:flex"><i style="width:${so[k] / max * 100}%;border-radius:0"></i><i class="m" style="width:${pos[k] / max * 100}%;border-radius:0"></i></span><span class="r">${rp(so[k] + pos[k])}</span></div>`).join('')}</div>
+  const byCust = {}; R.forEach(i => byCust[i.cust] = (byCust[i.cust] || 0) + i.net);
+  return CP('Sales Analysis', XBTN('salesrep')) + `<div class="card" style="margin-bottom:14px"><h3>Net sales in the last 14 days</h3><p class="small mut" style="margin:4px 0 12px">Excl. PPN, net of credit memos. Dark = sales orders, gold = store/branch/event POS</p>
+  ${days.map((d, k) => `<div class="bar"><span>${fmtD(d)}</span><span class="t" style="display:flex"><i style="width:${Math.max(0, so[k]) / max * 100}%;border-radius:0"></i><i class="m" style="width:${Math.max(0, pos[k]) / max * 100}%;border-radius:0"></i></span><span class="r">${rp(so[k] + pos[k])}</span></div>`).join('')}</div>
   <div class="card"><h3 style="margin-bottom:8px">Sales by customer</h3><div class="scroll"><table><thead><tr><th>Customer</th><th>Type</th><th class="r">Total sales</th><th class="r">Receivables</th></tr></thead><tbody>${Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(cust(c).name)}</td><td>${esc(cust(c).tipe)}</td><td class="r">${rp(v)}</td><td class="r">${rp(arOpen(c))}</td></tr>`).join('')}</tbody></table></div></div>`;
 };
 
@@ -1119,10 +1439,21 @@ V.products = () => { const rows = flt(D.items, i => i.id + i.name + i.cat + i.ka
   ${rows.map(i => `<tr><td>${esc(i.id)}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.cat)}</td><td>${esc(i.fam)}</td><td>${esc(i.kadar)}</td><td class="r">${rp(i.ongkos)}</td><td class="r">${D.serials.filter(s => s.item === i.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`; };
 V.pricelist = () => CP('Price per gram pricelist') + `<div class="card"><p class="small mut" style="margin-top:0">Change a value and click outside the field; prices in all draft quotations update immediately. Gold prices in this data are samples.</p><div class="scroll"><table><thead><tr><th>Karat</th>${D.pricelists.map(p => `<th class="r">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
 ${D.kadar.map(k => `<tr><td><b>${k}</b></td>${D.pricelists.map(p => `<td class="r"><input type="number" min="0" step="1000" data-plk="${p.id}|${k}" value="${p.g[k]}" style="width:140px;text-align:right" aria-label="${esc(p.name)} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
-V.rules = () => CP('Sales Order Approval Rules') + `<div class="card" style="max-width:640px"><div class="fields" style="grid-template-columns:1fr">
-<div class="f"><label for="r1">Maximum value without approval</label><input id="r1" type="number" step="1000000" value="${D.rules.maxNoApproval}"></div>
-<div class="f"><label for="r2">Maximum discount without approval (%)</label><input id="r2" type="number" step="0.5" value="${D.rules.maxDisc}"></div></div>
-<p class="small mut">SOs exceeding either limit, or pushing customer receivables over the credit limit, automatically enter the supervisor approval queue.</p><button class="btn p" data-act="rules-save">Save rules</button></div>`;
+V.rules = () => CP('Sales Rules') + `<div class="card" style="max-width:640px"><div class="fields" style="grid-template-columns:1fr">
+<div class="f"><label for="r1">Maximum net value without approval</label><input id="r1" type="number" step="1000000" value="${D.rules.maxNoApproval}"></div>
+<div class="f"><label for="r2">Maximum discount without approval (%)</label><input id="r2" type="number" step="0.5" value="${D.rules.maxDisc}"></div>
+<div class="f"><label for="r3">PPN / output tax rate (%)</label><input id="r3" type="number" step="0.01" min="0" value="${D.rules.ppn}"></div>
+<div class="f"><label for="r4">Default delivery lead time (days)</label><input id="r4" type="number" step="1" min="0" value="${D.rules.leadDays}"></div>
+<div class="f"><label class="chk" style="display:flex;gap:8px;align-items:center"><input id="r5" type="checkbox" ${D.rules.creditBlock ? 'checked' : ''} style="width:auto"> Block orders over the credit limit (supervisor release)</label></div>
+<div class="f"><label class="chk" style="display:flex;gap:8px;align-items:center"><input id="r6" type="checkbox" ${D.rules.autoDlv ? 'checked' : ''} style="width:auto"> Create outbound deliveries automatically on order confirmation</label></div></div>
+<p class="small mut">Orders over the value or discount limit enter the supervisor approval queue. With the credit block on, orders that push receivables over the credit limit are blocked until released; with it off they only show a warning. The PPN rate applies to new quotations, orders, invoices and POS sales (11% = 12% × DPP 11/12). Gold jewelry can have special PPN rules, so check the rate with your tax advisor.</p><button class="btn p" data-act="rules-save">Save rules</button></div>`;
+V.org = () => {
+  const T = (h, rows) => `<div class="card"><h3 style="margin-bottom:8px;font-size:16px">${h}</h3><table><tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${k === 0 ? ' style="width:90px"' : ''}>${k === 0 ? '<b>' + esc(c) + '</b>' : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return CP('Organization Structure') + `<p class="small mut" style="margin-top:-6px">SAP SD organizational units. A sales area (sales organization / distribution channel / division) is set on every sales document; the distribution channel decides the pricelist, and billing posts to the company code.</p>
+  <div class="grid g2">${T('Company code', [[D.org.cc.id, D.org.cc.name, 'Currency ' + D.org.cc.cur]])}${T('Sales organization', D.org.sorg.map(s => [s.id, s.name, 'Company code ' + s.cc]))}
+  ${T('Distribution channels', D.org.dch.map(d => [d.id, d.name, d.id === '20' ? 'Reseller pricelist' : 'Retail pricelist']))}${T('Divisions', D.org.div.map(d => [d.id, d.name]))}
+  ${T('Sales offices (branches)', D.branches.map(b => [b.id, b.name]))}${T('Shipping points', D.shipPts.map(p => [p.id, p.name, br(p.branch).name]))}</div>`;
+};
 V.spk = () => { const rows = flt([...D.spks].reverse(), s => s.id + item(s.item).name + s.status);
   return CP('Work Orders (SPK)', SR('Search SPK, product, status…')) + `<p class="small mut" style="margin-top:-6px">Work orders issued by Production Planning. Every FG serial is linked to the SPK it was produced under.</p><div class="card"><div class="scroll"><table><thead><tr><th>SPK</th><th>Product</th><th>Karat</th><th class="r">Qty</th><th>Created</th><th class="r">Serials produced</th><th>Status</th></tr></thead><tbody>
   ${rows.map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(item(s.item).name)}</td><td>${esc(item(s.item).kadar)}</td><td class="r">${s.qty}</td><td>${fmtD(s.created)}</td><td class="r">${D.serials.filter(x => x.spk === s.id).length}</td><td>${tagState(s.status)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No work orders yet.</td></tr>'}</tbody></table></div></div>`; };
@@ -1172,6 +1503,55 @@ V.suppliers = () => { const rows = flt(D.suppliers, s => s.id + s.name + s.cat);
 V.locations = () =>CP('Locations & Branches') + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Stock location</th><th>Type</th><th>Branch</th><th class="r">Available serials</th></tr></thead><tbody>
 ${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${l.type}</td><td>${esc(br(l.branch).name)}</td><td class="r">${D.serials.filter(s => s.loc === l.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`;
 
+/* ================= document flow ================= */
+// find the first document of the chain (inquiry / quotation / order, POS sale, or a delivery without reference)
+function flowRoot(id) {
+  let s = doc(id); if (s) { while (s.ref && doc(s.ref)) s = doc(s.ref); return {t: 'sd', o: s}; }
+  const d = dlv(id); if (d) return d.sos.length ? flowRoot(d.sos[0]) : {t: 'do', o: d};
+  const g = D.gis.find(x => x.id === id); if (g) return flowRoot(g.do || g.pos);
+  const i = invOf(id); if (i) return i.ref ? flowRoot(i.ref) : (i.sos || []).length ? flowRoot(i.sos[0]) : i.pos ? flowRoot(i.pos) : {t: 'inv', o: i};
+  const m = D.memos.find(x => x.id === id); if (m) return flowRoot(m.inv);
+  const p = D.payments.find(x => x.id === id); if (p) return flowRoot(p.inv);
+  const pf = D.proformas.find(x => x.id === id); if (pf) return flowRoot(pf.so);
+  const pos = D.posOrders.find(x => x.id === id); if (pos) return {t: 'pos', o: pos};
+  const j = D.journals.find(x => x.id === id); if (j) return flowRoot(j.ref);
+  const c = D.invoices.find(x => x.cancelDoc === id); if (c) return flowRoot(c.id);
+  return null;
+}
+function flowRows(r) {
+  const out = [], add = (lv, type, id, date, st, open) => out.push({lv, type, id, date, st, open});
+  const je = (lv, ref) => D.journals.filter(j => j.ref === ref).forEach(j => add(lv, 'Accounting document', j.id, j.date, 'Posted · ' + rp(j.lines.reduce((a, l) => a + l.dr, 0))));
+  const gi = (lv, id) => { const g = D.gis.find(x => x.id === id); if (g) { add(lv, 'Goods issue', g.id, g.date, rp(g.value)); je(lv + 1, g.id); } };
+  const billing = (lv, i) => {
+    add(lv, INVK[i.kind || 'INV'], i.id, i.date, i.state, 'inv'); je(lv + 1, i.id);
+    D.payments.filter(p => p.inv === i.id).forEach(p => { add(lv + 1, 'Incoming payment', p.id, p.date, rp(p.amt) + ' · ' + p.method); je(lv + 2, p.id); });
+    D.memos.filter(m => m.inv === i.id).forEach(m => { add(lv + 1, 'Credit memo', m.id, m.date, rp(m.total) + ' · ' + m.reason); je(lv + 2, m.id); });
+    D.invoices.filter(x => x.ref === i.id).forEach(x => billing(lv + 1, x));
+    if (i.cancelDoc) { add(lv + 1, 'Cancellation', i.cancelDoc, i.cancelled, 'Reversed'); je(lv + 2, i.cancelDoc); }
+  };
+  const delivery = (lv, d) => {
+    add(lv, d.type === 'Standard' ? 'Outbound delivery' : d.type + ' delivery', d.id, d.date, d.state, 'do');
+    if (d.gi) gi(lv + 1, d.gi);
+    D.invoices.filter(i => (i.dos || []).includes(d.id)).forEach(i => billing(lv + 1, i));
+  };
+  const sd = (lv, s) => {
+    add(lv, KIND[kindOf(s)], s.id, s.date, s.state, 'so');
+    D.sos.filter(x => x.ref === s.id).forEach(x => sd(lv + 1, x));
+    D.prs.filter(p => p.so === s.id).forEach(p => add(lv + 1, 'Production request (MTO)', p.id, '', p.state + (p.spk ? ' · ' + p.spk : '')));
+    D.proformas.filter(p => p.so === s.id).forEach(p => add(lv + 1, 'Pro forma invoice', p.id, p.date, rp(p.total) + ' · not posted'));
+    D.dos.filter(d => (d.sos || []).includes(s.id)).forEach(d => delivery(lv + 1, d));
+  };
+  if (r.t === 'sd') sd(0, r.o); else if (r.t === 'do') delivery(0, r.o); else if (r.t === 'inv') billing(0, r.o);
+  else { const p = r.o; add(0, 'POS sale', p.id, p.date, rp(p.total) + ' · ' + p.method); if (p.gi) gi(1, p.gi); D.invoices.filter(i => i.pos === p.id).forEach(i => billing(1, i)); }
+  return out;
+}
+function flowHTML(id) {
+  const r = flowRoot(id);
+  if (!r) return `<h3>Document flow</h3><p>No document flow found for ${esc(id)}.</p><div class="acts"><button class="btn" data-close="1">Close</button></div>`;
+  return `<h3>Document flow</h3><p class="small mut">Every document linked to <b>${esc(id)}</b>, from the first pre-sales document to the accounting documents.</p><div class="scroll" style="max-height:62vh;overflow-y:auto"><table><thead><tr><th>Document</th><th>Number</th><th>Date</th><th>Status</th></tr></thead><tbody>
+  ${flowRows(r).map(x => `<tr style="${x.id === id ? 'background:var(--soft);font-weight:700' : ''}"><td style="padding-left:${8 + x.lv * 18}px;white-space:nowrap">${x.lv ? '↳ ' : ''}${esc(x.type)}</td><td>${x.open ? `<a href="#" data-open="${x.open}" data-id="${esc(x.id)}">${esc(x.id)}</a>` : esc(x.id)}</td><td style="white-space:nowrap">${x.date ? fmtD(x.date) : ''}</td><td class="small">${esc(x.st)}</td></tr>`).join('')}</tbody></table></div><div class="acts" style="margin-top:12px"><button class="btn p" data-close="1">Close</button></div>`;
+}
+
 /* ================= render & events ================= */
 function render() {
   if (!VIEWS_OK.has(state.view) || !can(state.view)) { state.view = HOME[state.role] || 'dashboard'; state.id = null; try { history.replaceState(null, '', '#' + state.view); } catch (e) {} }
@@ -1181,12 +1561,12 @@ function render() {
   save();
 }
 
-function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); const f = $('#mbox input,#mbox select'); if (f) f.focus(); }
+function modal(html, wide) { $('#mbox').innerHTML = html; $('#mbox').classList.toggle('wide', !!wide); $('#modal').classList.add('on'); const f = $('#mbox input,#mbox select'); if (f) f.focus(); }
 function closeModal() { $('#modal').classList.remove('on'); }
 
 function curSO() { return state.draft || D.sos.find(s => s.id === state.id); }
 function persistDraft(so) {
-  if (so._new) { delete so._new; so.id = nextNo('so', 'SO'); D.sos.push(so); log(so.id, 'Quotation created'); state.draft = null; state.id = so.id; }
+  if (so._new) { delete so._new; const k = kindOf(so); so.kind = k; so.id = nextNo(...KNUM[k]); D.sos.push(so); log(so.id, `${KIND[k]} created`); state.draft = null; state.id = so.id; }
   return so;
 }
 
@@ -1203,9 +1583,13 @@ function scanToCart(code) {
 
 function pickScan(d, code) {
   code = code.trim(); const l = d.lines.find(x => x.serial === code);
-  if (!l) return toast(`Serial ${code} does not match this DO's reservation`, true);
+  if (state.role !== 'gudang') return toast('Only Inventory can pick deliveries', true);
+  if (d.state !== 'Ready to Pick') return toast(`${d.id} is already ${d.state.toLowerCase()}`, true);
+  if (!l) return toast(`Serial ${code} does not match this delivery`, true);
   if (l.ok) return toast('Serial already scanned', true);
-  l.ok = true; log(d.id, `Serial ${code} scanned during picking`, [code]); render(); const i = $('#pick'); if (i) i.focus();
+  l.ok = true; log(d.id, `Serial ${code} picked`, [code]);
+  if (d.lines.every(x => x.ok)) { d.state = 'Picked'; log(d.id, 'Picking complete: picked quantity = delivery quantity'); toast('Picking complete: post the goods issue'); }
+  render(); const i = $('#pick'); if (i) i.focus();
 }
 
 document.addEventListener('click', e => {
@@ -1216,9 +1600,9 @@ document.addEventListener('click', e => {
   if (d.v) return go(d.v);
   if ((d.go && !can(d.go)) || (d.trace && !can('trace'))) return toast(`Not available for the ${role().name} role`, true);
   if (d.go) { go(d.go); if (d.q) { state.q = d.q; render(); } return; }
-  if (d.open) return go(d.open, d.id);
+  if (d.open) { closeModal(); return go(d.open, d.id); }
   if (d.trace) { state.view = 'trace'; state.q = d.trace; try { history.replaceState(null, '', '#trace'); } catch (er) {} return render(); }
-  if (d.new === 'so') { state.view = 'so'; state.id = null; state.draft = newSO(); state.draft.pl = plFor(state.draft.cust).id; return render(); }
+  if (d.new === 'so') { state.view = 'so'; state.id = null; state.draft = newSO(d.kind || 'QUO'); return render(); }
   if (d.del != null) { const so = curSO(); so.lines.splice(+d.del, 1); return render(); }
   if (d.scan) return scanToCart(d.scan);
   if (d.cdel != null) { state.pos.cart.splice(+d.cdel, 1); return render(); }
@@ -1244,7 +1628,7 @@ document.addEventListener('click', e => {
   if (a === 'ocr-reparse') { $('#ocrR').innerHTML = ocrSummary(parseOrder($('#ocrT').value)); return; }
   if (a === 'ocr-apply') {
     const p = parseOrder($('#ocrT').value); if (!p.lines.length && !p.cust) return toast('Nothing recognised: correct the text first', true);
-    if (p.cust) { so.cust = p.cust.id; so.pl = plFor(p.cust.id).id; }
+    if (p.cust) { so.cust = p.cust.id; so.dch = custDch(so.cust); so.pl = plForDch(so.dch); }
     let n = 0, mto = 0;
     p.lines.forEach(l => {
       if (l.serial) { const s = ser(l.serial); if (s.status === 'Available' && !so.lines.some(x => x.serial === s.id)) { so.lines.push({item: s.item, serial: s.id, berat: s.berat, qty: 1, disc: 0}); n++; } else toast(`${s.id} is not available (${s.status})`, true); return; }
@@ -1260,25 +1644,107 @@ document.addEventListener('click', e => {
     if (!s) toast('Out of stock: line automatically marked as MTO (new production)');
     return render();
   }
+  if (a === 'flow') return modal(flowHTML(d.id), true);
   if (a === 'so-save') { persistDraft(so); log(so.id, 'Saved'); toast('Saved'); return render(); }
   if (a === 'so-send') { so.state = 'Quotation Sent'; log(so.id, `Quotation sent to ${cust(so.cust).name}`); toast('Quotation marked as sent'); return render(); }
-  if (a === 'so-cancel') { so.state = 'Cancelled'; log(so.id, 'Cancelled'); return render(); }
-  if (a === 'so-done') { so.state = 'Done'; log(so.id, 'Order completed: delivered and paid'); return render(); }
-  if (a === 'so-confirm') {
-    const iss = checkSO(so);
-    if (iss.some(i => i.lvl === 'b')) return toast(iss.find(i => i.lvl === 'b').msg, true);
-    persistDraft(so);
-    if (iss.some(i => i.appr)) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: ' + iss.filter(i => i.appr).map(i => i.msg).join(' ')); toast('Supervisor approval required: SO added to the approval queue'); return render(); }
-    confirmSO(so); return render();
+  if (a === 'mk-quo') { const n = copyDoc(so, 'QUO'); so.state = 'Quoted'; toast(`Quotation ${n.id} created from ${so.id}`); return go('so', n.id); }
+  if (a === 'mk-so') {
+    const iss = checkSO(so); if (iss.some(i => i.lvl === 'b')) return toast(iss.find(i => i.lvl === 'b').msg, true);
+    const n = copyDoc(so, 'SO'); so.state = 'Ordered'; submitSO(n); return go('so', n.id);
   }
+  if (a === 'so-cancel') {
+    if (!confirm(`Cancel ${so.id}?`)) return;
+    so.lines.forEach(l => { const s = l.serial && ser(l.serial); if (s && s.status === 'Reserved' && s.ref === so.id) { s.status = 'Available'; s.ref = ''; } });
+    D.prs.filter(p => p.so === so.id && p.state === 'Requested').forEach(p => { p.state = 'Cancelled'; log(p.id, `Cancelled with ${so.id}`); });
+    so.state = 'Cancelled'; log(so.id, 'Cancelled; reservations released'); return render();
+  }
+  if (a === 'so-done') { so.state = 'Done'; log(so.id, 'Order completed: delivered, billed and paid'); return render(); }
+  if (a === 'so-confirm') { persistDraft(so); submitSO(so); return render(); }
   if (a === 'approve' || a === 'reject') {
     if (state.role !== 'sup') return toast('Only the Sales Supervisor can approve', true);
     const s = D.sos.find(x => x.id === d.id);
-    if (a === 'approve') { s.approvedBy = role().name; log(s.id, 'Approved by supervisor'); confirmSO(s); }
+    if (a === 'approve') { s.approvedBy = role().name; log(s.id, 'Approved / credit block released by supervisor'); confirmSO(s); }
     else { s.state = 'Rejected'; log(s.id, 'Rejected by supervisor'); toast(`${s.id} rejected`); }
     return render();
   }
-  if (a === 'do-validate') { validateDO(D.dos.find(x => x.id === state.id)); return render(); }
+  if (a === 'so-pf') {
+    const net = Math.round(soTotal(so)), base = Math.round(soBase(so)), tax = taxOf(net);
+    const pf = {id: nextNo('pf', 'PF'), so: so.id, sos: [so.id], cust: so.cust, date: ds(today()), base, disc: base - net, net, tax, total: net + tax, lines: so.lines.map(l => ({item: l.item, serial: l.serial, sub: Math.round(lineCalc(l, so.pl).sub)}))};
+    D.proformas.push(pf); log(so.id, `Pro forma invoice ${pf.id} issued (not posted to AR)`); render();
+    return printHTML(pf.id, billDocHTML(pf, 'PRO FORMA INVOICE'));
+  }
+  if (a === 'pf-print') { const pf = D.proformas.find(x => x.id === d.id); return pf && printHTML(pf.id, billDocHTML(pf, 'PRO FORMA INVOICE')); }
+  // deliveries: from the sales order or the delivery due list (partial and combined)
+  if (a === 'so-dlv') {
+    if (!sells() && state.role !== 'gudang') return toast('Only Sales or Inventory can create deliveries', true);
+    return modal(`<h3>Create delivery for ${esc(so.id)}</h3><p class="small mut">With reference to the sales order. Untick lines to deliver them later (partial delivery).</p>${openLines(so).map(x => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" class="dlsel" value="${esc(so.id)}|${x.i}" checked style="width:auto"> ${esc(item(x.l.item).name)} · ${esc(x.l.serial)} · ${esc(loc(ser(x.l.serial).loc).name)}</label>`).join('')}
+    <div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="dsp">Shipping point</label><select id="dsp">${D.shipPts.map(p => `<option value="${p.id}" ${p.id === so.shipPt ? 'selected' : ''}>${p.id} · ${esc(p.name)}</option>`).join('')}</select></div></div>
+    <div class="acts"><button class="btn g" data-act="dl-create">Create delivery</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'dl-create') {
+    if (!sells() && state.role !== 'gudang') return toast('Only Sales or Inventory can create deliveries', true);
+    const picked = [...document.querySelectorAll('.dlsel:checked')].map(x => { const [sid, i] = x.value.split('|'); return {so: doc(sid), i: +i}; }).filter(x => x.so && !x.so.lines[x.i].do);
+    if (!picked.length) return toast('Select at least one line', true);
+    const sp = $('#dsp') ? $('#dsp').value : null, g = {};
+    picked.forEach(x => { const key = x.so.cust + '|' + (sp || x.so.shipPt); (g[key] = g[key] || []).push(x); });
+    const made = Object.entries(g).map(([key, refs]) => createDelivery({type: 'Standard', cust: refs[0].so.cust, shipPt: key.split('|')[1], refs}, true));
+    closeModal(); toast(`${made.length} delivery(ies) created: ${made.map(x => x.id).join(', ')}`);
+    return made.length === 1 ? go('do', made[0].id) : render();
+  }
+  if (a === 'foc-new') {
+    if (!sells() && state.role !== 'gudang') return toast('Only Sales or Inventory can create deliveries', true);
+    const ref = d.so ? doc(d.so) : null, stock = D.serials.filter(s => s.status === 'Available' && s.loc === 'WFG');
+    return modal(`<h3>${ref ? 'Free-of-charge delivery for ' + esc(ref.id) : 'Delivery without reference'}</h3><p class="small mut">${ref ? 'For example a replacement for damaged goods. It is not billed; the goods issue is posted to free-of-charge expense.' : 'For example samples or consignment to a customer. Not billing-relevant.'}</p><input type="hidden" id="fso" value="${ref ? esc(ref.id) : ''}">
+    <div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="fcu">Ship-to party</label><select id="fcu" ${ref ? 'disabled' : ''}>${D.customers.map(c => `<option value="${c.id}" ${ref && c.id === ref.cust ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="f"><label for="frs">Reason</label><input id="frs" value="${ref ? 'Replacement for damaged goods' : 'Samples for customer'}"></div></div>
+    <div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px">${stock.map(s => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" class="focsel" value="${esc(s.id)}" style="width:auto"> ${esc(item(s.item).name)} · ${esc(s.id)} · ${gr(s.berat)}</label>`).join('') || '<span class="mut small">No available stock in the FG warehouse.</span>'}</div>
+    <div class="acts" style="margin-top:12px"><button class="btn g" data-act="foc-ok">Create delivery</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'foc-ok') {
+    const serials = [...document.querySelectorAll('.focsel:checked')].map(x => x.value); if (!serials.length) return toast('Select at least one serial', true);
+    const ref = $('#fso').value, c = ref ? doc(ref).cust : $('#fcu').value;
+    const dd = createDelivery({type: ref ? 'Free of charge' : 'Without reference', cust: c, shipPt: '1000', ref, serials, reason: $('#frs').value.trim()});
+    closeModal(); return go('do', dd.id);
+  }
+  if (a === 'do-gi') {
+    if (state.role !== 'gudang') return toast('Only Inventory can post goods issue', true);
+    const dd = D.dos.find(x => x.id === state.id); if (dd.state !== 'Picked') return toast('Pick every item first', true);
+    postGI(dd); return render();
+  }
+  // billing
+  if (['do-bill', 'bill-sel', 'bill-all', 'inv-cm', 'inv-cm-ok', 'inv-dm', 'inv-dm-ok', 'inv-cancel'].includes(a) && state.role !== 'fin') return toast('Only Finance can do this', true);
+  if (a === 'do-bill') { const inv = createInvoice([D.dos.find(x => x.id === state.id)]); return go('inv', inv.id); }
+  if (a === 'bill-sel' || a === 'bill-all') {
+    const due = D.dos.filter(x => x.type === 'Standard' && x.state === 'Goods Issued' && !x.inv);
+    const ids = a === 'bill-all' ? due.map(x => x.id) : [...document.querySelectorAll('.bsel:checked')].map(x => x.value);
+    const dos = due.filter(x => ids.includes(x.id)); if (!dos.length) return toast('Select at least one delivery', true);
+    const invs = runBilling(dos, a === 'bill-all' || !!d.coll);
+    toast(`${invs.length} invoice(s) created from ${dos.length} delivery(ies): ${invs.map(i => i.id).join(', ')}`); return render();
+  }
+  if (a === 'inv-print') { const i = D.invoices.find(x => x.id === state.id); return printHTML(i.id, billDocHTML(i, i.kind === 'DM' ? 'DEBIT MEMO' : 'INVOICE')); }
+  if (a === 'inv-cm') {
+    const i = D.invoices.find(x => x.id === state.id);
+    return modal(`<h3>Credit memo for ${esc(i.id)}</h3><p class="small mut">Select the lines to credit. Receivables, revenue and output PPN are reduced.</p>${i.lines.map((l, k) => l.cm ? '' : `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" class="cmsel" value="${k}" checked style="width:auto"> ${esc(l.desc || item(l.item).name)} · ${esc(l.serial || '')} · ${rp(l.sub)}</label>`).join('')}
+    <div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cmw">Reason</label><select id="cmw"><option>Goods returned</option><option>Price complaint / damaged goods</option><option>Pricing error</option></select></div>
+    <div class="f"><label for="cmp">Credit (% of line value)</label><input id="cmp" type="number" min="1" max="100" value="100"></div>
+    <div class="f"><label style="display:flex;gap:8px;align-items:center"><input id="cmr" type="checkbox" checked style="width:auto"> Put returned goods back into the FG warehouse (returns at 100% only)</label></div></div>
+    <div class="acts"><button class="btn g" data-act="inv-cm-ok">Post credit memo</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'inv-cm-ok') {
+    const i = D.invoices.find(x => x.id === state.id), idx = [...document.querySelectorAll('.cmsel:checked')].map(x => +x.value), pct = Math.min(100, Math.max(1, +$('#cmp').value || 0)), why = $('#cmw').value;
+    if (!idx.length) return toast('Select at least one line', true);
+    creditMemo(i, idx, pct, why, $('#cmr').checked && why === 'Goods returned' && pct === 100); closeModal(); return render();
+  }
+  if (a === 'inv-dm') {
+    const i = D.invoices.find(x => x.id === state.id);
+    return modal(`<h3>Debit memo for ${esc(i.id)}</h3><p class="small mut">Bills an extra charge to ${esc(cust(i.cust).name)} as a new receivable.</p><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="dmd">Description</label><input id="dmd" value="Additional charge: actual weight above estimate"></div><div class="f"><label for="dma">Net amount (excl. PPN)</label><input id="dma" type="number" min="1" step="1000" value="250000"></div></div>
+    <div class="acts"><button class="btn g" data-act="inv-dm-ok">Post debit memo</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'inv-dm-ok') {
+    const amt = +$('#dma').value || 0; if (amt <= 0) return toast('Amount must be greater than 0', true);
+    const dm = debitMemo(D.invoices.find(x => x.id === state.id), amt, $('#dmd').value.trim() || 'Additional charge'); closeModal(); toast(`${dm.id} posted`); return go('inv', dm.id);
+  }
+  if (a === 'inv-cancel') { const i = D.invoices.find(x => x.id === state.id); if (!confirm(`Cancel ${i.id}? Its accounting document is reversed and the deliveries go back to the billing due list.`)) return; cancelInvoice(i); toast(`${i.id} cancelled by ${i.cancelDoc}`); return render(); }
   if ((a === 'mto-start' || a === 'mto-done') && state.role !== 'ppic') return toast('Only Production Planning can process production requests', true);
   if (a === 'mto-start') { const p = D.prs.find(x => x.id === d.id); p.state = 'In Production'; p.spk = `SPK-${String(new Date().getFullYear()).slice(2)}${pad(new Date().getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`; D.spks.push({id: p.spk, item: p.item, qty: 1, status: 'In Progress', created: ds(today())}); log(p.id, `SPK ${p.spk} issued by PPIC`); log(p.so, `MTO production running under ${p.spk}`); toast(`${p.spk} issued`); return render(); }
   if (a === 'mto-done') {
@@ -1286,14 +1752,16 @@ document.addEventListener('click', e => {
     const sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Done';
     const sid = `${it.id.replace('FG-', '')}-${pad(D.serials.length + 1)}`, w = +(p.berat * 1.02).toFixed(2);
     D.serials.push({id: sid, item: it.id, kadar: it.kadar, berat: w, spk: p.spk, loc: 'WFG', status: 'Reserved', ref: p.so}); p.serial = sid;
-    const so2 = D.sos.find(x => x.id === p.so); const ln = so2.lines.find(l => l.mto && l.item === p.item && !l.serial); if (ln) { ln.serial = sid; ln.berat = w; ln.mto = false; ln.wasMto = true; }
-    log(p.id, `FG ${sid} (${gr(w)}) received from QC, linked to ${p.spk}`, [sid]); log(p.so, `MTO FG ${sid} ready; reserved for this order`, [sid]);
-    if (ln) makeDO(so2, [ln]); toast(`FG ${sid} received, DO created`); return render();
+    const so2 = doc(p.so); const li = so2.lines.findIndex(l => l.mto && l.item === p.item && !l.serial), ln = so2.lines[li];
+    if (ln) { ln.serial = sid; ln.berat = w; ln.mto = false; ln.wasMto = true; }
+    log(p.id, `FG ${sid} (${gr(w)}) received from QC, linked to ${p.spk}`, [sid]); log(p.so, `MTO FG ${sid} ready; reserved for this order and due for delivery`, [sid]);
+    if (ln && D.rules.autoDlv) createDelivery({type: 'Standard', cust: so2.cust, shipPt: so2.shipPt, refs: [{so: so2, i: li}]}, true);
+    toast(`FG ${sid} received; ${D.rules.autoDlv ? 'delivery created' : 'the line is now in the delivery due list'}`); return render();
   }
   if (a === 'inv-pay') {
     if (state.role !== 'fin') return toast('Only Finance can record payments', true);
     const i = D.invoices.find(x => x.id === state.id);
-    return modal(`<h3>Record payment ${esc(i.id)}</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pa">Amount</label><input id="pa" type="number" value="${Math.round(i.total - i.paid)}"></div><div class="f"><label for="pm">Method</label><select id="pm"><option>Transfer</option><option>Cash</option><option>Giro</option></select></div></div><div class="acts"><button class="btn g" data-act="inv-pay-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
+    return modal(`<h3>Record payment ${esc(i.id)}</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="pa">Amount</label><input id="pa" type="number" value="${Math.round(bal(i))}"></div><div class="f"><label for="pm">Method</label><select id="pm"><option>Transfer</option><option>Cash</option><option>Giro</option></select></div></div><div class="acts"><button class="btn g" data-act="inv-pay-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
   }
   if (a === 'inv-pay-ok') { payInvoice(D.invoices.find(x => x.id === state.id), $('#pa').value, $('#pm').value); closeModal(); return render(); }
   if (a === 'pos-open') {
@@ -1319,8 +1787,8 @@ document.addEventListener('click', e => {
     state.pos = null; closeModal(); toast('Cashier session closed'); return go('sessions');
   }
   if (a === 'cust-new') return modal(`<h3>New customer</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Name</label><input id="cn"></div><div class="f"><label for="ct">Type</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="cp">Phone</label><input id="cp"></div><div class="f"><label for="cl">Credit limit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Payment terms (days)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
-  if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer saved'); return render(); }
-  if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; toast('Approval rules saved'); return render(); }
+  if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, dch: $('#ct').value === 'Reseller' ? '20' : '10', phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer saved'); return render(); }
+  if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; D.rules.ppn = Math.max(0, +$('#r3').value || 0); D.rules.leadDays = Math.max(0, Math.round(+$('#r4').value || 0)); D.rules.creditBlock = $('#r5').checked; D.rules.autoDlv = $('#r6').checked; toast('Sales rules saved'); return render(); }
   if (a === 'preq-new') {
     if (!['ppic', 'pur'].includes(state.role)) return toast('Only Production Planning or Purchasing can raise purchase requests', true);
     const m0 = d.mat || D.materials[0].id;
@@ -1359,6 +1827,7 @@ document.addEventListener('change', e => {
   if (t.type === 'file') return onFile(t);
   if (t.id === 'role') { state.role = t.value; toast('Role: ' + role().name); return render(); }
   if (t.id === 'pcu') { state.pos.cust = t.value; return render(); }
+  if (t.id === 'dlSp' || t.id === 'dlDate') { state.dl = {sp: $('#dlSp').value, date: $('#dlDate').value || ds(today())}; return render(); }
   if (t.dataset.plk) { const [p, k] = t.dataset.plk.split('|'); D.pricelists.find(x => x.id === p).g[k] = +t.value || 0; toast('Price updated'); return save(); }
   if (!so) return;
   if (t.dataset.li != null) {
@@ -1368,7 +1837,13 @@ document.addEventListener('change', e => {
     else l[k] = +t.value || 0;
     return render();
   }
-  if (t.dataset.k) { so[t.dataset.k] = t.value; if (t.dataset.k === 'cust') so.pl = plFor(t.value).id; if (t.dataset.k !== 'note') render(); }
+  if (t.dataset.k) {
+    const k = t.dataset.k; so[k] = t.value;
+    if (k === 'cust') { so.dch = custDch(t.value); so.pl = plForDch(so.dch); }
+    if (k === 'dch') so.pl = plForDch(t.value);
+    if (k === 'branch') so.shipPt = shipFor(t.value);
+    if (!['note', 'po'].includes(k)) render();
+  }
 });
 
 document.addEventListener('input', e => { if (e.target.id === 'q') { state.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
