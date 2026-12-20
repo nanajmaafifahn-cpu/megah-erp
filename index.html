@@ -359,6 +359,9 @@ tr.click:hover td{background:var(--goldsoft)}
 .modal{background:rgb(15 23 42/.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .modal .box{border-radius:20px;padding:24px;box-shadow:0 30px 60px -20px rgb(0 0 0/.35);border:1px solid var(--line)}
 .modal .box.wide{width:min(940px,100%)}
+.btn.sm{height:30px;padding:0 11px;font-size:12.5px;border-radius:8px}
+.racts{display:inline-flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+th .racts{display:flex;margin-top:6px}
 /* ---- dashboard charts ---- */
 .g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 @media(max-width:1000px){.g21{grid-template-columns:1fr}}
@@ -446,7 +449,7 @@ function seed() {
   // SAP-style organizational structure: company code > sales organization > distribution channel / division
   D.org = {cc: {...COMPANY},
     sorg: [{id: '1000', name: 'Sales Org Indonesia', cc: '1000'}],
-    dch: [{id: '10', name: 'Retail (store & walk-in)'}, {id: '20', name: 'Reseller / wholesale'}, {id: '30', name: 'Exhibition / event'}],
+    dch: [{id: '10', name: 'Retail (store & walk-in)', pl: 'RET'}, {id: '20', name: 'Reseller / wholesale', pl: 'RES'}, {id: '30', name: 'Exhibition / event', pl: 'RET'}],
     div: [{id: '00', name: 'Cross-division'}, {id: '01', name: 'Gold jewelry'}, {id: '02', name: 'Silver jewelry'}]};
   D.shipPts = [{id: '1000', name: 'Shipping Point Jakarta HO', branch: 'HO'}, {id: '1100', name: 'Shipping Point Main Store', branch: 'TP'},
     {id: '1200', name: 'Shipping Point Bandung', branch: 'CB'}, {id: '1300', name: 'Shipping Point Surabaya', branch: 'CS'}];
@@ -510,7 +513,12 @@ const loc = id => D.locations.find(l => l.id === id) || {};
 const br = id => D.branches.find(b => b.id === id) || {};
 const plFor = c => D.pricelists.find(p => p.tipe === (cust(c).tipe || 'Retail')) || D.pricelists[0];
 const pricePerGram = (plId, kadar) => (D.pricelists.find(p => p.id === plId) || D.pricelists[0]).g[kadar] || 0;
-const lineCalc = (l, plId) => { const it = item(l.item); const base = (+l.berat || 0) * pricePerGram(plId, it.kadar) + (+it.ongkos || 0) * (+l.qty || 1); return {base, sub: base * (1 - (+l.disc || 0) / 100)}; };
+const ovr = v => v != null && v !== '';
+const linePpg = (l, plId) => ovr(l.ppg) ? +l.ppg : pricePerGram(plId, item(l.item).kadar);
+const lineFee = l => ovr(l.ongkos) ? +l.ongkos : (+item(l.item).ongkos || 0);
+const lineCalc = (l, plId) => { const base = (+l.berat || 0) * linePpg(l, plId) + lineFee(l) * (+l.qty || 1); return {base, sub: base * (1 - (+l.disc || 0) / 100)}; };
+// discount against the list price: line discount plus any manual price / making-fee reduction
+const effDisc = (l, plId) => { const it = item(l.item), list = (+l.berat || 0) * pricePerGram(plId, it.kadar) + (+it.ongkos || 0) * (+l.qty || 1); return list > 0 ? Math.max(0, Math.round((1 - lineCalc(l, plId).sub / list) * 1000) / 10) : 0; };
 const soTotal = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).sub, 0);
 const bal = i => i.total - i.paid - (i.credit || 0);
 const live = i => i.state !== 'Cancelled';
@@ -530,7 +538,7 @@ const soBase = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0);
 // payment terms: per-document override, else the customer master
 const soTerm = so => so.termin != null && so.termin !== '' ? +so.termin : (cust(so.cust).termin || 0);
 const custDch = c => cust(c).dch || (cust(c).tipe === 'Reseller' ? '20' : '10');
-const plForDch = dch => dch === '20' ? 'RES' : 'RET';
+const plForDch = dch => (D.org.dch.find(d => d.id === dch) || {}).pl || (dch === '20' ? 'RES' : 'RET');
 const shipFor = b => (D.shipPts.find(p => p.branch === b) || D.shipPts[0]).id;
 const shp = id => D.shipPts.find(p => p.id === id) || {name: id || '–'};
 const orgName = (k, id) => ((D.org[k] || []).find(x => x.id === id) || {}).name || id || '–';
@@ -620,8 +628,8 @@ function checkSO(so) {
   if (!so.lines.length) issues.push({lvl: 'b', msg: `${KIND[k]} has no item lines yet.`});
   if (k === 'INQ') return issues;
   so.lines.forEach((l, i) => { if (!l.serial && !l.mto) issues.push({lvl: 'b', msg: `Line ${i + 1}: select an FG serial or mark it as MTO.`}); });
-  const maxD = Math.max(0, ...so.lines.map(l => +l.disc || 0));
-  if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Discount ${maxD}% exceeds the ${D.rules.maxDisc}% limit: supervisor approval required.`});
+  const maxD = Math.max(0, ...so.lines.map(l => effDisc(l, so.pl)));
+  if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Discount ${maxD}% below the list price (line discount and manual price changes) exceeds the ${D.rules.maxDisc}% limit: supervisor approval required.`});
   if (net > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Net value ${rp(net)} exceeds the ${rp(D.rules.maxNoApproval)} limit: supervisor approval required.`});
   if (c.limit > 0) {
     const open = arOpen(so.cust), g = soGross(so);
@@ -989,7 +997,7 @@ function soDocHTML(so) {
   <div class="two"><div class="box"><div class="cap">To / Kepada</div><b style="font-size:13px">${esc(c.name)}</b><br>${esc(c.addr || '')}${c.addr ? '<br>' : ''}Tel ${esc(c.phone || '-')}<br><span class="sm">Customer no. ${esc(c.id)} · ${esc(c.tipe)}</span></div>
   <div class="box"><div class="cap">Details</div>${kv([['Customer PO', esc(so.po || '–')], ['Sales employee', esc(so.user)], ['Payment terms', term ? term + ' days' : 'Cash'], ['Requested delivery', so.reqDate ? fmtD(so.reqDate) : '–'], ['Shipping point', esc(shp(so.shipPt).name)], ['Sales area', esc(salesArea(so))], ['Pricelist', esc(pl.name || '')]])}</div></div>
   <p class="intro">${intro}</p>
-  <table class="ln"><thead><tr><th>No</th><th>Description</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price / gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Amount (Rp)</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td><b>${esc(it.name)}</b><br><span class="sm">${esc(it.id)} · ${esc(it.cat)}</span></td><td>${l.mto ? 'Made to order' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? '<br><span class="sm">estimate</span>' : ''}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar)).replace('Rp ', '')}</td><td class="r">${rp(it.ongkos).replace('Rp ', '')}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub).replace('Rp ', '')}</td></tr>`; }).join('') || '<tr><td colspan="9" class="c">No items</td></tr>'}</tbody></table>
+  <table class="ln"><thead><tr><th>No</th><th>Description</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price / gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Amount (Rp)</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td><b>${esc(it.name)}</b><br><span class="sm">${esc(it.id)} · ${esc(it.cat)}</span></td><td>${l.mto ? 'Made to order' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? '<br><span class="sm">estimate</span>' : ''}</td><td class="r">${rp(linePpg(l, so.pl)).replace('Rp ', '')}</td><td class="r">${rp(lineFee(l)).replace('Rp ', '')}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub).replace('Rp ', '')}</td></tr>`; }).join('') || '<tr><td colspan="9" class="c">No items</td></tr>'}</tbody></table>
   <div class="sum"><div class="words"><div class="cap" style="margin:0">Terbilang</div><i>${terbilang(total)}</i></div>
   <table class="tot"><tr><td>Gross value</td><td>${rp(base)}</td></tr>${base - net ? `<tr><td>Discount</td><td>– ${rp(base - net)}</td></tr>` : ''}<tr><td>Net value (DPP)</td><td>${rp(net)}</td></tr><tr><td>PPN ${esc(D.rules.ppn)}%</td><td>${rp(tax)}</td></tr><tr class="g"><td>Total</td><td>${rp(total)}</td></tr></table></div>
   ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}
@@ -1274,6 +1282,7 @@ V.so = () => {
   if (cancellable) acts += `<button class="btn d" data-act="so-cancel">Cancel ${K.toLowerCase()}</button>`;
   if (isSO && so.state === 'Sales Order' && f.del === 'Delivered' && f.inv === 'Paid') acts += `<button class="btn" data-act="so-done">Mark as done</button>`;
   if (live2 && so.lines.length) acts += `<button class="btn" data-act="so-print">Print / PDF</button>`;
+  if (soDeletable(so)) acts += `<button class="btn d" data-act="so-del">Delete</button>`;
   if (live2) acts += `<button class="btn" data-act="flow" data-id="${esc(so.id)}">Document flow</button>`;
   // preceding documents for the timeline
   const chain = []; let p = so; while (p && p.ref) { p = doc(p.ref); if (p) chain.unshift(p); }
@@ -1300,15 +1309,16 @@ V.so = () => {
     if (!edit) {
       const s = l.serial ? ser(l.serial) : null, d = l.do ? dlv(l.do) : null;
       const st = !isSO ? '' : `<div class="avail">${d ? `<a href="#" data-open="do" data-id="${esc(d.id)}">${esc(d.id)}</a> · ${esc(d.state)}` : 'Not delivered'}${l.inv ? ` · <a href="#" data-open="inv" data-id="${esc(l.inv)}">${esc(l.inv)}</a>` : ''}</div>`;
-      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${(i + 1) * 10} · ${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – new production</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}${st}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
+      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${(i + 1) * 10} · ${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – new production</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}${st}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(linePpg(l, so.pl))}</td><td class="r">${rp(lineFee(l))}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
     }
     const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Available' || (s.ref === so.id && so.id)) && [...SALE_LOCS, 'PRD'].includes(s.loc));
     const am = availBy(l.item);
     const availTxt = Object.entries(am).map(([x, n]) => `${loc(x).name}: ${n}`).join(' · ') || 'Out of stock at all locations';
     return `<tr><td><select data-li="${i}" data-k="item" aria-label="Product">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Availability check: ${esc(availTxt)}</div></td>
       <td><select data-li="${i}" data-k="serial" aria-label="Serial"><option value="__mto" ${l.mto ? 'selected' : ''}>MTO – create new production</option>${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
-      <td class="r">${l.mto ? `<input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:80px" aria-label="Estimated weight">` : gr(l.berat)}</td>
-      <td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td>
+      <td class="r"><input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:86px;text-align:right" aria-label="Weight in grams">${l.mto ? '<div class="avail">estimate</div>' : l.serial && +ser(l.serial).berat !== +l.berat ? `<div class="avail">serial ${gr(ser(l.serial).berat)}</div>` : ''}</td>
+      <td class="r"><input type="number" step="1000" min="0" data-li="${i}" data-k="ppg" value="${esc(Math.round(linePpg(l, so.pl)))}" style="width:118px;text-align:right" aria-label="Price per gram">${ovr(l.ppg) && +l.ppg !== pricePerGram(so.pl, it.kadar) ? `<div class="avail">list ${rp(pricePerGram(so.pl, it.kadar))} · <a href="#" data-act="ln-reset" data-li="${i}" data-k="ppg">reset</a></div>` : ''}</td>
+      <td class="r"><input type="number" step="1000" min="0" data-li="${i}" data-k="ongkos" value="${esc(lineFee(l))}" style="width:104px;text-align:right" aria-label="Making fee">${ovr(l.ongkos) && +l.ongkos !== +it.ongkos ? `<div class="avail">list ${rp(it.ongkos)} · <a href="#" data-act="ln-reset" data-li="${i}" data-k="ongkos">reset</a></div>` : ''}</td>
       <td class="r"><input type="number" min="0" max="100" step="0.5" data-li="${i}" data-k="disc" value="${esc(l.disc || 0)}" style="width:64px" aria-label="Discount"></td>
       <td class="r"><b>${rp(lc.sub)}</b></td><td><button class="x" data-del="${i}" aria-label="Remove line">×</button></td></tr>`;
   }).join('');
@@ -1564,14 +1574,13 @@ V.salesrep = () => {
 };
 
 /* ----- Config ----- */
-V.customers = () => { const rows = flt(D.customers, c => c.id + c.name + c.tipe);
-  return CP('Customer', SR('Search customers…') + XBTN('customers') + `<button class="btn p" data-act="cust-new">+ New</button>`) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Phone</th><th class="r">Credit limit</th><th class="r">Terms</th><th class="r">Receivables</th></tr></thead><tbody>
-  ${rows.map(c => `<tr><td>${esc(c.id)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.tipe)}</td><td>${esc(c.phone)}</td><td class="r">${c.limit ? rp(c.limit) : 'Cash'}</td><td class="r">${c.termin ? c.termin + ' days' : '–'}</td><td class="r">${rp(arOpen(c.id))}</td></tr>`).join('')}</tbody></table></div></div>`; };
-V.products = () => { const rows = flt(D.items, i => i.id + i.name + i.cat + i.kadar);
-  return CP('FG Products', SR('Search products…')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code / barcode</th><th>Name</th><th>Category</th><th>Family</th><th>Karat</th><th class="r">Making fee</th><th class="r">Available serials</th></tr></thead><tbody>
-  ${rows.map(i => `<tr><td>${esc(i.id)}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.cat)}</td><td>${esc(i.fam)}</td><td>${esc(i.kadar)}</td><td class="r">${rp(i.ongkos)}</td><td class="r">${D.serials.filter(s => s.item === i.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`; };
-V.pricelist = () => CP('Price per gram pricelist') + `<div class="card"><p class="small mut" style="margin-top:0">Change a value and click outside the field; prices in all draft quotations update immediately. Gold prices in this data are samples.</p><div class="scroll"><table><thead><tr><th>Karat</th>${D.pricelists.map(p => `<th class="r">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
-${D.kadar.map(k => `<tr><td><b>${k}</b></td>${D.pricelists.map(p => `<td class="r"><input type="number" min="0" step="1000" data-plk="${p.id}|${k}" value="${p.g[k]}" style="width:140px;text-align:right" aria-label="${esc(p.name)} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+V.customers = () => { const rows = flt(D.customers, c => c.id + c.name + c.tipe + (c.addr || '') + c.phone);
+  return CP('Customer', SR('Search customers…') + XBTN('customers') + mdNew('customers')) + mdTable('customers', [['Code', c => esc(c.id)], ['Name', c => `<b>${esc(c.name)}</b>${c.addr ? `<div class="avail">${esc(c.addr)}</div>` : ''}`], ['Type', c => esc(c.tipe)], ['Phone', c => esc(c.phone)], ['Credit limit', c => c.limit ? rp(c.limit) : 'Cash', 1], ['Terms', c => c.termin ? c.termin + ' days' : '–', 1], ['Receivables', c => rp(arOpen(c.id)), 1]], rows); };
+V.products = () => { const rows = flt(D.items, i => i.id + i.name + i.cat + i.kadar + i.fam);
+  return CP('FG Products', SR('Search products…') + mdNew('items')) + mdTable('items', [['Code / barcode', i => esc(i.id)], ['Name', i => `<b>${esc(i.name)}</b>`], ['Category', i => esc(i.cat)], ['Family', i => esc(i.fam || '–')], ['Karat', i => esc(i.kadar)], ['Std weight', i => gr(i.bw), 1], ['Making fee', i => rp(i.ongkos), 1], ['Available serials', i => D.serials.filter(s => s.item === i.id && s.status === 'Available').length, 1]], rows); };
+V.pricelist = () => CP('Price per gram pricelist', mdNew('pricelists', '+ New pricelist') + (mdCan('pricelists') ? '<button class="btn" data-act="kar-new">+ Add karat</button>' : '')) + `<div class="card"><p class="small mut" style="margin-top:0">Change a value and click outside the field; prices in all draft quotations update immediately. Gold prices in this data are samples.</p><div class="scroll"><table><thead><tr><th>Karat</th>${D.pricelists.map(p => `<th class="r">${esc(p.name)}<div class="avail">${esc(p.id)} · ${esc(p.tipe)}</div>${mdActs('pricelists', p.id)}</th>`).join('')}<th class="r">Standard cost / g</th>${mdCan('pricelists') ? '<th></th>' : ''}</tr></thead><tbody>
+${D.kadar.map(k => `<tr><td><b>${esc(k)}</b><div class="avail">${D.items.filter(i => i.kadar === k).length} product(s)</div></td>${D.pricelists.map(p => `<td class="r"><input type="number" min="0" step="1000" data-plk="${p.id}|${esc(k)}" value="${p.g[k] || 0}" style="width:140px;text-align:right" aria-label="${esc(p.name)} ${esc(k)}"></td>`).join('')}<td class="r"><input type="number" min="0" step="1000" data-stdk="${esc(k)}" value="${D.stdCost[k] || 0}" style="width:130px;text-align:right" aria-label="Standard cost ${esc(k)}"></td>${mdCan('pricelists') ? `<td class="r"><button class="btn sm d" data-act="kar-del" data-k="${esc(k)}">Delete</button></td>` : ''}</tr>`).join('')}</tbody></table></div></div>
+<p class="small mut">Each distribution channel points to one pricelist (Organization Structure). Standard cost per gram values goods issues in the journal.</p>`;
 V.rules = () => CP('Sales Rules') + `<div class="card" style="max-width:640px"><div class="fields" style="grid-template-columns:1fr">
 <div class="f"><label for="r1">Maximum net value without approval</label><input id="r1" type="number" step="1000000" value="${D.rules.maxNoApproval}"></div>
 <div class="f"><label for="r2">Maximum discount without approval (%)</label><input id="r2" type="number" step="0.5" value="${D.rules.maxDisc}"></div>
@@ -1581,11 +1590,14 @@ V.rules = () => CP('Sales Rules') + `<div class="card" style="max-width:640px"><
 <div class="f"><label class="chk" style="display:flex;gap:8px;align-items:center"><input id="r6" type="checkbox" ${D.rules.autoDlv ? 'checked' : ''} style="width:auto"> Create outbound deliveries automatically on order confirmation</label></div></div>
 <p class="small mut">Orders over the value or discount limit enter the supervisor approval queue. With the credit block on, orders that push receivables over the credit limit are blocked until released; with it off they only show a warning. The PPN rate applies to new quotations, orders, invoices and POS sales (11% = 12% × DPP 11/12). Gold jewelry can have special PPN rules, so check the rate with your tax advisor.</p><button class="btn p" data-act="rules-save">Save rules</button></div>`;
 V.org = () => {
-  const T = (h, rows) => `<div class="card"><h3 style="margin-bottom:8px;font-size:16px">${h}</h3><table><tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${k === 0 ? ' style="width:90px"' : ''}>${k === 0 ? '<b>' + esc(c) + '</b>' : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  return CP('Organization Structure') + `<p class="small mut" style="margin-top:-6px">SAP SD organizational units. A sales area (sales organization / distribution channel / division) is set on every sales document; the distribution channel decides the pricelist, and billing posts to the company code.</p>
-  <div class="grid g2">${T('Company code', [[D.org.cc.id, D.org.cc.name, 'Currency ' + D.org.cc.cur]])}${T('Sales organization', D.org.sorg.map(s => [s.id, s.name, 'Company code ' + s.cc]))}
-  ${T('Distribution channels', D.org.dch.map(d => [d.id, d.name, d.id === '20' ? 'Reseller pricelist' : 'Retail pricelist']))}${T('Divisions', D.org.div.map(d => [d.id, d.name]))}
-  ${T('Sales offices (branches)', D.branches.map(b => [b.id, b.name]))}${T('Shipping points', D.shipPts.map(p => [p.id, p.name, br(p.branch).name]))}</div>`;
+  const C = D.org.cc;
+  return CP('Organization Structure') + `<p class="small mut" style="margin-top:-6px">SAP SD organizational units. A sales area (sales organization / distribution channel / division) is set on every sales document; the distribution channel decides the pricelist, and billing posts to the company code. Units still used by documents cannot be deleted.</p>
+  <div class="grid g2">${mdTable('company', [['Code', c => `<b>${esc(c.id)}</b>`], ['Company', c => `${esc(c.name)}<div class="avail">${esc(c.addr || '')}</div><div class="avail">NPWP ${esc(c.npwp || '–')} · ${esc(c.cur)}</div>`]], [C], 'Company code')}
+  ${mdTable('sorg', [['Code', s => `<b>${esc(s.id)}</b>`], ['Name', s => esc(s.name)], ['Company code', s => esc(s.cc)]], null, 'Sales organizations')}
+  ${mdTable('dch', [['Code', d => `<b>${esc(d.id)}</b>`], ['Name', d => esc(d.name)], ['Pricelist', d => esc((D.pricelists.find(p => p.id === plForDch(d.id)) || {}).name || '–')]], null, 'Distribution channels')}
+  ${mdTable('div', [['Code', d => `<b>${esc(d.id)}</b>`], ['Name', d => esc(d.name)]], null, 'Divisions')}
+  ${mdTable('branches', [['Code', b => `<b>${esc(b.id)}</b>`], ['Name', b => esc(b.name)]], null, 'Sales offices (branches)')}
+  ${mdTable('shipPts', [['Code', p => `<b>${esc(p.id)}</b>`], ['Name', p => esc(p.name)], ['Branch', p => esc(br(p.branch).name)]], null, 'Shipping points')}</div>`;
 };
 V.spk = () => { const rows = flt([...D.spks].reverse(), s => s.id + item(s.item).name + s.status);
   return CP('Work Orders (SPK)', SR('Search SPK, product, status…')) + `<p class="small mut" style="margin-top:-6px">Work orders issued by Production Planning. Every FG serial is linked to the SPK it was produced under.</p><div class="card"><div class="scroll"><table><thead><tr><th>SPK</th><th>Product</th><th>Karat</th><th class="r">Qty</th><th>Created</th><th class="r">Serials produced</th><th>Status</th></tr></thead><tbody>
@@ -1609,11 +1621,11 @@ V.purchasing = () => {
   <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Raw material stock</h3><div class="scroll"><table><thead>${matHead}</thead><tbody>${matRows()}</tbody></table></div></div>
   <div class="card"><h3 style="margin-bottom:6px">Purchasing flow</h3><ul class="tl"><li class="d">Production Planning raises a purchase request for raw material</li><li class="d">Purchasing turns it into a purchase order to a supplier</li><li class="d">Inventory receives the goods; raw material stock increases</li><li class="d">Finance records the supplier bill and pays it; the PO is closed</li></ul></div>`;
 };
-V.materials = () => CP('Raw Materials') + `<p class="small mut" style="margin-top:-6px">Raw material stock for production. Items below minimum can be requested from Purchasing.</p><div class="card"><div class="scroll"><table><thead>${matHead}</thead><tbody>${matRows()}</tbody></table></div></div>`;
+V.materials = () => CP('Raw Materials', SR('Search materials…') + mdNew('materials')) + `<p class="small mut" style="margin-top:-6px">Raw material stock for production. Items below minimum can be requested from Purchasing.</p>` + mdTable('materials', [['Material', m => `<b>${esc(m.name)}</b><div class="avail">${esc(m.id)}</div>`], ['In stock', m => qtyU(m.stock, m.id), 1], ['Minimum', m => qtyU(m.min, m.id), 1], ['On order', m => onOrder(m.id) ? qtyU(onOrder(m.id), m.id) : '–', 1], ['Std price', m => rp(m.price), 1], ['Main supplier', m => esc(sup(m.sup).name)], ['Status', m => tagState(lowStock(m) ? 'Low stock' : 'OK')], ['', m => lowStock(m) && ['ppic', 'pur'].includes(state.role) ? `<button class="btn sm" data-act="preq-new" data-mat="${m.id}">Request purchase</button>` : '', 1]], flt(D.materials, m => m.id + m.name));
 V.preqs = () => { const rows = flt([...D.preqs].reverse(), r => r.id + mat(r.mat).name + r.state + r.note + r.po);
   const canPR = ['ppic', 'pur'].includes(state.role), canPO = state.role === 'pur';
   return CP('Purchase Requests', SR('Search PR, material, status…') + (canPR ? '<button class="btn p" data-act="preq-new">+ New request</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Date</th><th>Material</th><th class="r">Qty</th><th>Needed by</th><th>Requested by</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>
-  ${rows.map(r => `<tr><td><b>${esc(r.id)}</b></td><td>${fmtD(r.date)}</td><td>${esc(mat(r.mat).name)}</td><td class="r">${qtyU(r.qty, r.mat)}</td><td>${fmtD(r.need)}</td><td>${esc(r.by)}</td><td class="small">${esc(r.note || '–')}</td><td>${tagState(r.state)}</td><td class="r">${r.state === 'Requested' ? (canPO ? `<button class="btn g" data-act="po-new" data-pr="${esc(r.id)}">Create PO</button>` : '<span class="small mut">Waiting for Purchasing</span>') : `<span class="small">${esc(r.po)}</span>`}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">No purchase requests yet.</td></tr>'}</tbody></table></div></div>`; };
+  ${rows.map(r => `<tr><td><b>${esc(r.id)}</b></td><td>${fmtD(r.date)}</td><td>${esc(mat(r.mat).name)}</td><td class="r">${qtyU(r.qty, r.mat)}</td><td>${fmtD(r.need)}</td><td>${esc(r.by)}</td><td class="small">${esc(r.note || '–')}</td><td>${tagState(r.state)}</td><td class="r"><span class="racts">${r.state === 'Requested' ? (canPO ? `<button class="btn g sm" data-act="po-new" data-pr="${esc(r.id)}">Create PO</button>` : '<span class="small mut">Waiting for Purchasing</span>') + (canPR ? `<button class="btn sm" data-act="preq-new" data-id="${esc(r.id)}">Edit</button><button class="btn sm d" data-act="preq-del" data-id="${esc(r.id)}">Delete</button>` : '') : `<span class="small">${esc(r.po)}</span>`}</span></td></tr>`).join('') || '<tr><td colspan="9" class="mut">No purchase requests yet.</td></tr>'}</tbody></table></div></div>`; };
 V.porders = () => { const rows = flt([...D.porders].reverse(), p => p.id + sup(p.sup).name + mat(p.mat).name + p.state + p.pr);
   const act = p => p.state === 'Ordered' ? (state.role === 'gudang' ? `<button class="btn g" data-act="po-receive" data-id="${esc(p.id)}">Receive goods</button>` : '<span class="small mut">Awaiting Inventory</span>')
     : p.state === 'Received' ? (state.role === 'fin' ? `<button class="btn g" data-act="po-bill" data-id="${esc(p.id)}">Record bill</button>` : '<span class="small mut">Awaiting Finance bill</span>')
@@ -1631,10 +1643,100 @@ V.bills = () => { const rows = flt([...D.bills].reverse(), b => b.id + b.po + su
   <div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Purchase order</th><th>Supplier</th><th>Bill date</th><th>Due date</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>
   ${rows.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.po)}</td><td>${esc(sup(b.sup).name)}</td><td>${fmtD(b.date)}</td><td>${fmtD(b.due)}</td><td class="r">${rp(b.total)}</td><td>${tagState(b.state)}</td><td class="r">${b.state === 'Unpaid' ? (state.role === 'fin' ? `<button class="btn g" data-act="bill-pay" data-id="${esc(b.id)}">Pay</button>` : '<span class="small mut">Awaiting Finance</span>') : `<span class="small">Paid ${fmtD(b.paid)}</span>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No supplier bills yet.</td></tr>'}</tbody></table></div></div>`; };
 V.suppliers = () => { const rows = flt(D.suppliers, s => s.id + s.name + s.cat);
-  return CP('Suppliers', SR('Search suppliers…') + (state.role === 'pur' ? '<button class="btn p" data-act="sup-new">+ New</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Supplies</th><th>Phone</th><th class="r">Payment terms</th><th class="r">Purchase orders</th><th class="r">Unpaid bills</th></tr></thead><tbody>
-  ${rows.map(s => `<tr><td>${esc(s.id)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.cat)}</td><td>${esc(s.phone)}</td><td class="r">${s.termin ? s.termin + ' days' : 'Cash'}</td><td class="r">${D.porders.filter(p => p.sup === s.id).length}</td><td class="r">${rp(D.bills.filter(b => b.sup === s.id && b.state === 'Unpaid').reduce((a, b) => a + b.total, 0))}</td></tr>`).join('')}</tbody></table></div></div>`; };
-V.locations = () =>CP('Locations & Branches') + `<div class="card"><div class="scroll"><table><thead><tr><th>Code</th><th>Stock location</th><th>Type</th><th>Branch</th><th class="r">Available serials</th></tr></thead><tbody>
-${D.locations.map(l => `<tr><td>${l.id}</td><td><b>${esc(l.name)}</b></td><td>${l.type}</td><td>${esc(br(l.branch).name)}</td><td class="r">${D.serials.filter(s => s.loc === l.id && s.status === 'Available').length}</td></tr>`).join('')}</tbody></table></div></div>`;
+  return CP('Suppliers', SR('Search suppliers…') + mdNew('suppliers')) + mdTable('suppliers', [['Code', s => esc(s.id)], ['Name', s => `<b>${esc(s.name)}</b>`], ['Supplies', s => esc(s.cat)], ['Phone', s => esc(s.phone)], ['Payment terms', s => s.termin ? s.termin + ' days' : 'Cash', 1], ['Purchase orders', s => D.porders.filter(p => p.sup === s.id).length, 1], ['Unpaid bills', s => rp(D.bills.filter(b => b.sup === s.id && b.state === 'Unpaid').reduce((a, b) => a + b.total, 0)), 1]], rows); };
+V.locations = () => CP('Locations & Branches', mdNew('locations', '+ New location')) + `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px">` + mdTable('locations', [['Code', l => esc(l.id)], ['Stock location', l => `<b>${esc(l.name)}</b>`], ['Type', l => esc(l.type)], ['Branch', l => esc(br(l.branch).name)], ['Available serials', l => D.serials.filter(s => s.loc === l.id && s.status === 'Available').length, 1]]) + mdTable('branches', [['Code', b => `<b>${esc(b.id)}</b>`], ['Branch', b => esc(b.name)]], null, 'Branches') + `</div>`;
+
+/* ================= master data CRUD ================= */
+// One engine for every master table: list rows with Edit / Delete, one modal form for create and update,
+// and a delete that is refused while other documents still use the record.
+const LOCTYPES = ['Production', 'Warehouse', 'Marketing'];
+const usedBy = checks => checks.map(([n, k]) => k ? `${k} ${n}` : '').filter(Boolean).join(', ');
+const MD = {
+  customers: {label: 'customer', coll: () => D.customers, auto: ['C', 3], roles: ['sales', 'sup', 'fin'],
+    fields: [['name', 'Name', 'text', 1], ['tipe', 'Type', ['Retail', 'Reseller']], ['addr', 'Address'], ['phone', 'Phone'], ['limit', 'Credit limit (Rp, 0 = cash)', 'number'], ['termin', 'Payment terms (days)', 'number'], ['branch', 'Home branch', () => D.branches.map(b => [b.id, b.name])]],
+    fix: c => { c.dch = c.tipe === 'Reseller' ? '20' : '10'; },
+    used: id => usedBy([['sales document(s)', D.sos.filter(s => s.cust === id).length], ['invoice(s)', D.invoices.filter(i => i.cust === id).length], ['POS sale(s)', D.posOrders.filter(p => p.cust === id).length], ['deliveries', D.dos.filter(d => d.cust === id).length]])},
+  items: {label: 'FG product', coll: () => D.items, roles: ['ppic', 'gudang'],
+    fields: [['id', 'Code / barcode', 'text', 1], ['name', 'Name', 'text', 1], ['cat', 'Category', () => [...new Set(D.items.map(i => i.cat))].map(x => [x, x]), 0, 1], ['fam', 'Family / design'], ['kadar', 'Karat', () => D.kadar.map(k => [k, k])], ['ongkos', 'Making fee (Rp)', 'number'], ['bw', 'Standard weight (g)', 'number']],
+    used: id => usedBy([['FG serial(s)', D.serials.filter(s => s.item === id).length], ['sales document(s)', D.sos.filter(s => s.lines.some(l => l.item === id)).length], ['work order(s)', D.spks.filter(s => s.item === id).length]])},
+  suppliers: {label: 'supplier', coll: () => D.suppliers, auto: ['S', 3], roles: ['pur'],
+    fields: [['name', 'Name', 'text', 1], ['cat', 'Supplies', ['Gold', 'Silver', 'Alloy', 'Gemstones', 'Other']], ['phone', 'Phone'], ['termin', 'Payment terms (days)', 'number']],
+    used: id => usedBy([['material(s)', D.materials.filter(m => m.sup === id).length], ['purchase order(s)', D.porders.filter(p => p.sup === id).length], ['bill(s)', D.bills.filter(b => b.sup === id).length]])},
+  materials: {label: 'raw material', coll: () => D.materials, roles: ['pur', 'gudang'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1], ['unit', 'Unit', ['g', 'pcs', 'ct', 'ml']], ['stock', 'In stock', 'number'], ['min', 'Minimum stock', 'number'], ['price', 'Standard price per unit (Rp)', 'number'], ['sup', 'Main supplier', () => D.suppliers.map(s => [s.id, s.name])]],
+    used: id => usedBy([['purchase request(s)', D.preqs.filter(r => r.mat === id).length], ['purchase order(s)', D.porders.filter(p => p.mat === id).length]])},
+  locations: {label: 'stock location', coll: () => D.locations, roles: ['gudang'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1], ['type', 'Type', LOCTYPES], ['branch', 'Branch', () => D.branches.map(b => [b.id, b.name])]],
+    used: id => usedBy([['FG serial(s)', D.serials.filter(s => s.loc === id).length]])},
+  branches: {label: 'branch / sales office', coll: () => D.branches, roles: ['gudang', 'sup', 'fin'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1]],
+    used: id => usedBy([['location(s)', D.locations.filter(l => l.branch === id).length], ['shipping point(s)', D.shipPts.filter(p => p.branch === id).length], ['sales document(s)', D.sos.filter(s => s.branch === id).length], ['customer(s)', D.customers.filter(c => c.branch === id).length]])},
+  sorg: {label: 'sales organization', coll: () => D.org.sorg, roles: ['sup', 'fin'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1]], fix: s => { s.cc = D.org.cc.id; },
+    used: id => usedBy([['sales document(s)', D.sos.filter(s => (s.sorg || '1000') === id).length]]) || (D.org.sorg.length < 2 ? 'the only sales organization' : '')},
+  dch: {label: 'distribution channel', coll: () => D.org.dch, roles: ['sup', 'fin'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1], ['pl', 'Pricelist', () => D.pricelists.map(p => [p.id, p.name])]],
+    used: id => usedBy([['sales document(s)', D.sos.filter(s => s.dch === id).length], ['customer(s)', D.customers.filter(c => custDch(c.id) === id).length]])},
+  div: {label: 'division', coll: () => D.org.div, roles: ['sup', 'fin'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1]],
+    used: id => usedBy([['sales document(s)', D.sos.filter(s => (s.div || '00') === id).length]])},
+  shipPts: {label: 'shipping point', coll: () => D.shipPts, roles: ['sup', 'fin'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1], ['branch', 'Branch', () => D.branches.map(b => [b.id, b.name])]],
+    used: id => usedBy([['sales document(s)', D.sos.filter(s => s.shipPt === id).length], ['deliveries', D.dos.filter(d => d.shipPt === id).length]])},
+  pricelists: {label: 'pricelist', coll: () => D.pricelists, roles: ['sup'],
+    fields: [['id', 'Code', 'text', 1], ['name', 'Name', 'text', 1], ['tipe', 'Customer type', ['Retail', 'Reseller']]],
+    fix: (p, isNew) => { if (isNew) p.g = {...D.pricelists[0].g}; },
+    used: id => usedBy([['distribution channel(s)', D.org.dch.filter(d => plForDch(d.id) === id).length], ['sales document(s)', D.sos.filter(s => s.pl === id).length]])},
+  company: {label: 'company code', coll: () => [D.org.cc], roles: ['sup', 'fin'], single: true,
+    fields: [['id', 'Code', 'text', 1], ['name', 'Company name', 'text', 1], ['addr', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['npwp', 'NPWP (tax ID)'], ['cur', 'Currency', ['IDR']]]}};
+const mdCan = m => MD[m].roles.includes(state.role);
+const mdNew = (m, txt = '+ New') => mdCan(m) && !MD[m].single ? `<button class="btn p" data-act="md-new" data-md="${m}">${txt}</button>` : '';
+const mdActs = (m, id) => mdCan(m) ? `<span class="racts"><button class="btn sm" data-act="md-edit" data-md="${m}" data-id="${esc(id)}">Edit</button>${MD[m].single ? '' : `<button class="btn sm d" data-act="md-del" data-md="${m}" data-id="${esc(id)}">Delete</button>`}</span>` : '';
+// a list card for a master table: cols = [[header, row => html, right-aligned?]]
+const mdTable = (m, cols, rows, title) => `<div class="card">${title ? `<div class="vh" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px"><h3 style="font-size:16px;margin:0">${title}</h3>${mdNew(m, '+ Add')}</div>` : ''}<div class="scroll"><table><thead><tr>${cols.map(c => `<th${c[2] ? ' class="r"' : ''}>${c[0]}</th>`).join('')}${mdCan(m) ? '<th></th>' : ''}</tr></thead><tbody>
+  ${(rows || MD[m].coll()).map(r => `<tr>${cols.map(c => `<td${c[2] ? ' class="r"' : ''}>${c[1](r)}</td>`).join('')}${mdCan(m) ? `<td class="r">${mdActs(m, r.id)}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="mut">No records yet.</td></tr>`}</tbody></table></div></div>`;
+function mdForm(m, id, pre = {}) {
+  const M = MD[m], r = id != null ? M.coll().find(x => x.id === id) : null, v = r || pre;
+  const auto = M.auto && !r;
+  const inp = ([k, lab, type = 'text', req, free]) => {
+    if (k === 'id' && r) return `<div class="f"><label>${lab}</label><b>${esc(r.id)}</b><span class="small mut">codes cannot be changed</span></div>`;
+    const val = v[k] ?? '', opts = typeof type === 'function' ? type() : Array.isArray(type) ? type.map(x => [x, x]) : null;
+    const field = opts && !free ? `<select id="mf_${k}">${opts.map(([o, t]) => `<option value="${esc(o)}" ${String(o) === String(val) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+      : opts ? `<input id="mf_${k}" list="mfl_${k}" value="${esc(val)}"><datalist id="mfl_${k}">${opts.map(([o]) => `<option value="${esc(o)}">`).join('')}</datalist>`
+      : `<input id="mf_${k}" ${type === 'number' ? 'type="number" min="0" step="any"' : ''} value="${esc(val)}" ${req ? 'required' : ''}>`;
+    return `<div class="f"><label for="mf_${k}">${lab}${req ? ' *' : ''}</label>${field}</div>`;
+  };
+  return `<h3>${r ? 'Edit' : 'New'} ${M.label}${r ? ' · ' + esc(r.id) : ''}</h3>${auto ? `<p class="small mut">The code is assigned automatically.</p>` : ''}
+  <div class="fields" style="grid-template-columns:1fr">${M.fields.map(inp).join('')}</div>
+  <div class="acts"><button class="btn g" data-act="md-save" data-md="${m}" data-id="${r ? esc(r.id) : ''}">Save</button><button class="btn" data-close="1">Cancel</button></div>`;
+}
+function mdSave(m, id) {
+  const M = MD[m], C = M.coll(), r = id ? C.find(x => x.id === id) : null, o = {};
+  for (const [k, lab, type, req] of M.fields) {
+    if (k === 'id' && r) continue;
+    const el = $('#mf_' + k); if (!el) continue;
+    let val = el.value.trim();
+    if (req && !val) { el.focus(); return toast(`${lab} is required`, true); }
+    if (type === 'number') { val = +val || 0; if (val < 0) return toast(`${lab} cannot be negative`, true); }
+    o[k] = val;
+  }
+  if (!r) {
+    if (M.auto) { let n = C.length + 1; while (C.some(x => x.id === M.auto[0] + pad(n, M.auto[1]))) n++; o.id = M.auto[0] + pad(n, M.auto[1]); }
+    if (C.some(x => String(x.id).toLowerCase() === String(o.id).toLowerCase())) return toast(`Code ${o.id} already exists`, true);
+  }
+  if (C.some(x => x !== r && x.name && o.name && x.name.toLowerCase() === o.name.toLowerCase())) return toast(`${o.name} already exists`, true);
+  const rec = r || {}; Object.assign(rec, o); if (M.fix) M.fix(rec, !r); if (!r) C.push(rec);
+  log(rec.id, `${M.label.charAt(0).toUpperCase() + M.label.slice(1)} ${r ? 'changed' : 'created'}`); save();
+  return rec;
+}
+function mdDelete(m, id) {
+  const M = MD[m], C = M.coll(), i = C.findIndex(x => x.id === id); if (i < 0) return;
+  const u = M.used ? M.used(id) : '';
+  if (u) return toast(`Cannot delete ${id}: still used by ${u}.`, true);
+  C.splice(i, 1); log(id, `${M.label} deleted`); save(); toast(`${M.label.charAt(0).toUpperCase() + M.label.slice(1)} ${id} deleted`);
+}
+// sales document delete: only unreleased drafts that no later document refers to
+const soDeletable = so => so && !so._new && sells() && ['Open', 'Draft', 'Rejected', 'Quotation Sent'].includes(so.state) && !D.sos.some(x => x.ref === so.id) && !so.lines.some(l => l.do || l.inv) && !D.proformas.some(p => p.so === so.id);
 
 /* ================= document flow ================= */
 // find the first document of the chain (inquiry / quotation / order, POS sale, or a delivery without reference)
@@ -1779,6 +1881,14 @@ document.addEventListener('click', e => {
     persistDraft(so); log(so.id, `Order photo scanned with OCR: ${n} line(s) added${p.cust ? ', customer ' + cust(so.cust).name : ''}`);
     if (state.ocr) addAttachment(so.id, 'Customer PO / order', state.ocr.name, state.ocr.up); state.ocr = null;
     closeModal(); toast(`${n} line(s) added from the photo${mto ? `, ${mto} as MTO (out of stock)` : ''}`); return render();
+  }
+  if (a === 'ln-reset') { delete so.lines[+d.li][d.k]; return render(); }
+  if (a === 'so-del') {
+    if (!soDeletable(so)) return toast('Only drafts that no later document refers to can be deleted; cancel the order instead', true);
+    if (!d.ok) return modal(`<h3>Delete ${esc(so.id)}?</h3><p>${esc(KIND[kindOf(so)])} for ${esc(cust(so.cust).name)} will be removed permanently.</p><div class="acts"><button class="btn d" data-act="so-del" data-ok="1">Delete</button><button class="btn" data-close="1">Cancel</button></div>`);
+    const k = kindOf(so), src = so.ref && D.sos.find(x => x.id === so.ref);
+    D.sos = D.sos.filter(x => x !== so); if (src && ['Quoted', 'Ordered'].includes(src.state)) src.state = kindOf(src) === 'INQ' ? 'Open' : 'Quotation Sent';
+    log(so.id, `${KIND[k]} deleted`); save(); closeModal(); toast(`${so.id} deleted`); return go(KLIST[k]);
   }
   if (a === 'add-line') {
     const it = $('#addItem').value; if (!it) return toast('Choose a product to add first', true); const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
@@ -1929,25 +2039,54 @@ document.addEventListener('click', e => {
     s.counted = +$('#cc').value || 0; s.closed = Date.now(); s.state = 'Closed'; log(s.id, `Session closed; cash difference ${rp(s.counted - s.start - s.cash)}`);
     state.pos = null; closeModal(); toast('Cashier session closed'); return go('sessions');
   }
-  if (a === 'cust-new') return modal(`<h3>New customer</h3>${state.view === 'so' ? '<p class="small mut">The new customer becomes the sold-to party of this document.</p>' : ''}<div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Name</label><input id="cn" value="${esc(d.name || '')}"></div><div class="f"><label for="ct">Type</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="ca">Address</label><input id="ca" placeholder="Street, city"></div><div class="f"><label for="cp">Phone</label><input id="cp"></div><div class="f"><label for="cl">Credit limit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Payment terms (days)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
-  if (a === 'cust-ok') {
-    const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true);
-    if (D.customers.some(x => x.name.toLowerCase() === n.toLowerCase())) return toast(`${n} already exists`, true);
-    const c = {id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, dch: $('#ct').value === 'Reseller' ? '20' : '10', addr: $('#ca').value.trim(), phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch};
-    D.customers.push(c); closeModal(); state.custTyped = '';
-    const so2 = state.view === 'so' ? curSO() : null;
-    if (so2 && (so2._new || ['Open', 'Draft', 'Quotation Sent', 'Rejected'].includes(so2.state))) { so2.cust = c.id; so2.dch = c.dch; so2.pl = plForDch(c.dch); delete so2.termin; toast(`${c.name} added and set as sold-to party`); }
-    else toast('Customer saved');
+  if (a === 'cust-new') { if (!mdCan('customers')) return toast('Your role cannot create customers', true); return modal(mdForm('customers', null, {name: d.name || '', tipe: 'Retail', branch: role().branch || 'HO', limit: 0, termin: 0}).replace('</h3>', '</h3>' + (state.view === 'so' ? '<p class="small mut">The new customer becomes the sold-to party of this document.</p>' : ''))); }
+  if (a === 'md-new') { if (!mdCan(d.md)) return toast('Your role cannot change this data', true); return modal(mdForm(d.md, null, d.md === 'customers' ? {tipe: 'Retail', branch: role().branch || 'HO'} : {})); }
+  if (a === 'md-edit') { if (!mdCan(d.md)) return toast('Your role cannot change this data', true); return modal(mdForm(d.md, d.id)); }
+  if (a === 'md-save') {
+    if (!mdCan(d.md)) return toast('Your role cannot change this data', true);
+    const rec = mdSave(d.md, d.id); if (!rec) return;
+    closeModal();
+    const so2 = d.md === 'customers' && !d.id && state.view === 'so' ? curSO() : null;
+    if (so2 && (so2._new || ['Open', 'Draft', 'Quotation Sent', 'Rejected'].includes(so2.state))) { state.custTyped = ''; so2.cust = rec.id; so2.dch = rec.dch; so2.pl = plForDch(rec.dch); delete so2.termin; toast(`${rec.name} added and set as sold-to party`); }
+    else toast(`${MD[d.md].label.charAt(0).toUpperCase() + MD[d.md].label.slice(1)} ${rec.id} saved`);
     return render();
+  }
+  if (a === 'md-del') {
+    if (!mdCan(d.md)) return toast('Your role cannot change this data', true);
+    const u = MD[d.md].used ? MD[d.md].used(d.id) : ''; if (u) return toast(`Cannot delete ${d.id}: still used by ${u}.`, true);
+    const r = MD[d.md].coll().find(x => x.id === d.id) || {};
+    return modal(`<h3>Delete ${esc(MD[d.md].label)} ${esc(d.id)}?</h3><p>${esc(r.name || '')} will be removed permanently. This cannot be undone.</p><div class="acts"><button class="btn d" data-act="md-del-ok" data-md="${d.md}" data-id="${esc(d.id)}">Delete</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'md-del-ok') { closeModal(); mdDelete(d.md, d.id); return render(); }
+  if (a === 'kar-new') return modal(`<h3>Add karat</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="kn">Karat *</label><input id="kn" placeholder="e.g. 20K"></div>${D.pricelists.map(p => `<div class="f"><label for="kp_${p.id}">${esc(p.name)} / g</label><input id="kp_${p.id}" type="number" min="0" step="1000" value="0"></div>`).join('')}<div class="f"><label for="ksc">Standard cost / g</label><input id="ksc" type="number" min="0" step="1000" value="0"></div></div><div class="acts"><button class="btn g" data-act="kar-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
+  if (a === 'kar-ok') {
+    const k = $('#kn').value.trim(); if (!k) return toast('Karat is required', true);
+    if (D.kadar.some(x => x.toLowerCase() === k.toLowerCase())) return toast(`${k} already exists`, true);
+    D.kadar.push(k); D.pricelists.forEach(p => p.g[k] = +$('#kp_' + p.id).value || 0); D.stdCost[k] = +$('#ksc').value || 0;
+    save(); closeModal(); toast(`Karat ${k} added`); return render();
+  }
+  if (a === 'kar-del') {
+    const k = d.k, n = D.items.filter(i => i.kadar === k).length;
+    if (n) return toast(`Cannot delete ${k}: used by ${n} product(s)`, true);
+    return modal(`<h3>Delete karat ${esc(k)}?</h3><p>Its prices in every pricelist are removed as well.</p><div class="acts"><button class="btn d" data-act="kar-del-ok" data-k="${esc(k)}">Delete</button><button class="btn" data-close="1">Cancel</button></div>`);
+  }
+  if (a === 'kar-del-ok') { const k = d.k; D.kadar = D.kadar.filter(x => x !== k); D.pricelists.forEach(p => delete p.g[k]); delete D.stdCost[k]; save(); closeModal(); toast(`Karat ${k} deleted`); return render(); }
+  if (a === 'preq-del') {
+    const r = D.preqs.find(x => x.id === d.id); if (!r || r.state !== 'Requested') return toast('Only requests that are not yet ordered can be deleted', true);
+    if (!d.ok) return modal(`<h3>Delete purchase request ${esc(r.id)}?</h3><p>${esc(mat(r.mat).name)} · ${qtyU(r.qty, r.mat)}</p><div class="acts"><button class="btn d" data-act="preq-del" data-id="${esc(r.id)}" data-ok="1">Delete</button><button class="btn" data-close="1">Cancel</button></div>`);
+    D.preqs = D.preqs.filter(x => x !== r); log(r.id, 'Purchase request deleted'); save(); closeModal(); toast(`${r.id} deleted`); return render();
   }
   if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; D.rules.ppn = Math.max(0, +$('#r3').value || 0); D.rules.leadDays = Math.max(0, Math.round(+$('#r4').value || 0)); D.rules.creditBlock = $('#r5').checked; D.rules.autoDlv = $('#r6').checked; toast('Sales rules saved'); return render(); }
   if (a === 'preq-new') {
     if (!['ppic', 'pur'].includes(state.role)) return toast('Only Production Planning or Purchasing can raise purchase requests', true);
-    const m0 = d.mat || D.materials[0].id;
-    return modal(`<h3>New purchase request</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="rm">Material</label><select id="rm">${D.materials.map(m => `<option value="${m.id}" ${m.id === m0 ? 'selected' : ''}>${esc(m.name)} (${m.unit})</option>`).join('')}</select></div><div class="f"><label for="rq">Quantity</label><input id="rq" type="number" min="1" value="${Math.max(1, mat(m0).min - mat(m0).stock)}"></div><div class="f"><label for="rn">Needed by</label><input id="rn" type="date" value="${ds(addDays(today(), 14))}"></div><div class="f"><label for="rt">Note</label><input id="rt" placeholder="Optional"></div></div><div class="acts"><button class="btn g" data-act="preq-ok">Submit request</button><button class="btn" data-close="1">Cancel</button></div>`);
+    const pr0 = d.id ? D.preqs.find(x => x.id === d.id) : null, m0 = pr0 ? pr0.mat : d.mat || D.materials[0].id;
+    if (pr0 && pr0.state !== 'Requested') return toast('Only requests that are not yet ordered can be changed', true);
+    return modal(`<h3>${pr0 ? 'Edit purchase request ' + esc(pr0.id) : 'New purchase request'}</h3><input type="hidden" id="rid" value="${pr0 ? esc(pr0.id) : ''}"><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="rm">Material</label><select id="rm">${D.materials.map(m => `<option value="${m.id}" ${m.id === m0 ? 'selected' : ''}>${esc(m.name)} (${m.unit})</option>`).join('')}</select></div><div class="f"><label for="rq">Quantity</label><input id="rq" type="number" min="1" value="${pr0 ? pr0.qty : Math.max(1, mat(m0).min - mat(m0).stock)}"></div><div class="f"><label for="rn">Needed by</label><input id="rn" type="date" value="${pr0 ? pr0.need : ds(addDays(today(), 14))}"></div><div class="f"><label for="rt">Note</label><input id="rt" placeholder="Optional" value="${pr0 ? esc(pr0.note) : ''}"></div></div><div class="acts"><button class="btn g" data-act="preq-ok">Submit request</button><button class="btn" data-close="1">Cancel</button></div>`);
   }
   if (a === 'preq-ok') {
     const q = +$('#rq').value || 0; if (q <= 0) return toast('Quantity must be greater than 0', true);
+    const ex = $('#rid').value && D.preqs.find(x => x.id === $('#rid').value);
+    if (ex) { Object.assign(ex, {mat: $('#rm').value, qty: q, need: $('#rn').value || ex.need, note: $('#rt').value.trim()}); log(ex.id, 'Purchase request changed'); closeModal(); toast(`${ex.id} updated`); return render(); }
     const r = {id: nextNo('preq', 'PR'), date: ds(today()), mat: $('#rm').value, qty: q, need: $('#rn').value || ds(addDays(today(), 14)), note: $('#rt').value.trim(), by: role().name, state: 'Requested', po: ''};
     D.preqs.push(r); log(r.id, 'Purchase request submitted'); closeModal(); toast(`${r.id} submitted to Purchasing`); return go('preqs');
   }
@@ -1980,13 +2119,14 @@ document.addEventListener('change', e => {
   if (t.id === 'role') { state.role = t.value; toast('Role: ' + role().name); return render(); }
   if (t.id === 'pcu') { state.pos.cust = t.value; return render(); }
   if (t.id === 'dlSp' || t.id === 'dlDate') { state.dl = {sp: $('#dlSp').value, date: $('#dlDate').value || ds(today())}; return render(); }
+  if (t.dataset.stdk) { D.stdCost[t.dataset.stdk] = +t.value || 0; toast('Standard cost updated'); return save(); }
   if (t.dataset.plk) { const [p, k] = t.dataset.plk.split('|'); D.pricelists.find(x => x.id === p).g[k] = +t.value || 0; toast('Price updated'); return save(); }
   if (!so) return;
   if (t.dataset.li != null) {
     const l = so.lines[+t.dataset.li], k = t.dataset.k;
-    if (k === 'item') { l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Available' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; l.mto = false; } else { l.serial = ''; l.mto = true; l.berat = item(t.value).bw; } }
+    if (k === 'item') { delete l.ppg; delete l.ongkos; l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Available' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; l.mto = false; } else { l.serial = ''; l.mto = true; l.berat = item(t.value).bw; } }
     else if (k === 'serial') { if (t.value === '__mto') { l.serial = ''; l.mto = true; l.berat = item(l.item).bw; } else { l.serial = t.value; l.berat = ser(t.value).berat; l.mto = false; } }
-    else l[k] = +t.value || 0;
+    else l[k] = Math.max(0, +t.value || 0);
     return render();
   }
   if (t.dataset.k === 'custName') return pickCustomer(so, t.value, true);
@@ -2046,7 +2186,7 @@ D = load();
 if (!D || !D.serials) { D = seed(); seedHistory(); }
 if (!D.suppliers) seedPurchasing();
 // fill letterhead and customer addresses into data saved before they existed
-D.org.cc = {...COMPANY, ...D.org.cc}; D.customers.forEach(c => { if (c.addr == null) c.addr = CUST_ADDR[c.id] || ''; });
+D.org.cc = {...COMPANY, ...D.org.cc}; D.org.dch.forEach(d => { if (!d.pl) d.pl = d.id === '20' ? 'RES' : 'RET'; }); D.customers.forEach(c => { if (c.addr == null) c.addr = CUST_ADDR[c.id] || ''; });
 const h = location.hash.slice(1);
 if (h) { const base = h.split('-')[0]; if (VIEWS_OK.has(h)) state.view = h; else if (['so', 'do', 'inv'].includes(base)) { const id = h.slice(base.length + 1); const coll = base === 'so' ? D.sos : base === 'do' ? D.dos : D.invoices; const f = coll.find(x => x.id.replace(/[^A-Za-z0-9]/g, '-') === id); if (f) { state.view = base; state.id = f.id; } } }
 let saved = null; try { saved = sessionStorage.getItem(SKEY) || localStorage.getItem(SKEY); } catch (e) {}
