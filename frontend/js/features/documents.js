@@ -34,13 +34,16 @@ async function qrLabel(id) {
   const s = ser(id); if (!s) return toast('Serial not found', true);
   try { await lib(QRG); } catch (e) { return toast(e.message, true); }
   const q = qrcode(0, 'M'); q.addData(s.id); q.make();
-  const n = q.getModuleCount(), cell = 10, qs = n * cell, W = qs + 80, H = qs + 150;
+  const n = q.getModuleCount(), cell = 10, qs = n * cell;
+  const t1 = item(s.item).name, t2 = `${s.kadar} · ${gr(s.berat)}`;
+  const m = document.createElement('canvas').getContext('2d'); m.font = '20px sans-serif';
+  const W = Math.max(qs + 80, Math.ceil(m.measureText(t1).width) + 60), H = qs + 176, ox = (W - qs) / 2;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#000';
-  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(40 + k * cell, 40 + r * cell, cell, cell);
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(ox + k * cell, 40 + r * cell, cell, cell);
   x.textAlign = 'center'; x.font = 'bold 26px sans-serif'; x.fillText(s.id, W / 2, qs + 80);
-  x.font = '18px sans-serif'; x.fillText(`${item(s.item).name} · ${s.kadar} · ${gr(s.berat)}`, W / 2, qs + 110);
-  x.font = '14px sans-serif'; x.fillStyle = '#666'; x.fillText(COMPANY.name, W / 2, qs + 134);
+  x.font = '20px sans-serif'; x.fillText(t1, W / 2, qs + 110); x.fillText(t2, W / 2, qs + 136);
+  x.font = '14px sans-serif'; x.fillStyle = '#666'; x.fillText(COMPANY.name, W / 2, qs + 160);
   c.toBlob(b => { dl(b, `label-${s.id}.png`); toast('QR label downloaded: upload it with "Upload barcode" to scan'); }, 'image/png');
 }
 const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
