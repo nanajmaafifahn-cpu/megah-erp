@@ -1,29 +1,29 @@
 /* ----- Billing & accounting ----- */
 const INVK = {INV: 'Invoice', DM: 'Debit memo'};
 V.billing = () => {
-  const rows = D.dos.filter(d => d.type === 'Standard' && d.state === 'Goods Issued' && !d.inv), canF = state.role === 'fin';
+  const rows = D.dos.filter(d => d.type === 'Standard' && d.state === 'Goods Issued' && !d.inv), canF = sells();
   return CP('Billing Due List') + `<p class="small mut" style="margin-top:-6px">Deliveries with goods issue posted that are not billed yet. Bill them one by one, combine several deliveries into a collective invoice per customer (deliveries of different customers are split into separate invoices), or run billing for the whole list as a background job.</p>
   <div class="card"><div class="scroll"><table><thead><tr><th></th><th>Delivery</th><th>Sales order(s)</th><th>Customer</th><th>Goods issue</th><th class="r">Items</th><th class="r">Net value</th><th class="r">Incl. PPN</th></tr></thead><tbody>
   ${rows.map(d => { const n = doNet(d), g = D.gis.find(x => x.id === d.gi); return `<tr><td><input type="checkbox" class="bsel" value="${esc(d.id)}" ${canF ? 'checked' : 'disabled'} aria-label="Select delivery"></td><td><a href="#" data-open="do" data-id="${esc(d.id)}"><b>${esc(d.id)}</b></a></td><td>${esc(d.sos.join(', '))}</td><td>${esc(cust(d.cust).name)}</td><td>${g ? esc(g.id) + ' · ' + fmtD(g.date) : '–'}</td><td class="r">${d.lines.length}</td><td class="r">${rp(n)}</td><td class="r">${rp(n + taxOf(n))}</td></tr>`; }).join('') || '<tr><td colspan="8" class="mut">Nothing to bill: every delivery with goods issue has a billing document.</td></tr>'}</tbody></table></div>
   ${rows.length ? `<div class="acts" style="margin-top:10px"><button class="btn g" data-act="bill-sel" data-coll="1" ${canF ? '' : 'disabled'}>Collective invoice (selected)</button><button class="btn" data-act="bill-sel" ${canF ? '' : 'disabled'}>One invoice per delivery (selected)</button><button class="btn" data-act="bill-all" ${canF ? '' : 'disabled'}>Run billing for all (background)</button></div>` : ''}
-  ${canF ? '' : '<div class="alert w">Billing documents are created by the Finance role.</div>'}</div>`;
+  ${canF ? '' : '<div class="alert w">Billing documents are created by Sales (Sales Order Management) and handed to Finance, which records the payments.</div>'}</div>`;
 };
 V.invoices = () => { const rows = flt([...D.invoices].reverse(), i => i.id + (i.sos || []).join(' ') + (i.so || '') + (i.pos || '') + (i.dos || []).join(' ') + cust(i.cust).name + i.state + (i.ref || ''));
   return CP('Invoices', SR('Search invoice, SO, DO, POS, customer…') + (can('billing') ? '<button class="btn p" data-go="billing">Billing due list</button>' : '')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Type</th><th>Reference</th><th>Customer</th><th>Date</th><th>Due date</th><th class="r">Net</th><th class="r">PPN</th><th class="r">Total</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>
   ${rows.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td class="small">${INVK[i.kind || 'INV']}</td><td class="small">${esc(i.ref || (i.dos || []).join(', ') || i.so || i.pos)}</td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}</td><td class="r">${rp(i.net ?? i.total)}</td><td class="r">${rp(i.tax || 0)}</td><td class="r">${rp(i.total)}</td><td class="r">${live(i) ? rp(bal(i)) : '–'}</td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="11" class="mut">No invoices yet.</td></tr>'}</tbody></table></div></div>`; };
 V.inv = () => {
   const i = D.invoices.find(x => x.id === state.id); if (!i) return CP('Invoice not found', '', [['Invoices', 'invoices']]);
-  const pays = D.payments.filter(p => p.inv === i.id), canF = state.role === 'fin', cms = D.memos.filter(m => m.inv === i.id), dms = D.invoices.filter(x => x.ref === i.id);
+  const pays = D.payments.filter(p => p.inv === i.id), canF = state.role === 'fin', canS = sells(), cms = D.memos.filter(m => m.inv === i.id), dms = D.invoices.filter(x => x.ref === i.id);
   const ok = live(i), K = INVK[i.kind || 'INV'];
   let acts = '';
   if (ok && bal(i) > 1) acts += `<button class="btn g" data-act="inv-pay" ${canF ? '' : 'disabled title="Finance only"'}>Record payment</button>`;
-  if (ok && i.kind !== 'DM' && i.lines.some(l => !l.cm)) acts += `<button class="btn" data-act="inv-cm" ${canF ? '' : 'disabled'}>Credit memo</button>`;
-  if (ok && i.kind !== 'DM') acts += `<button class="btn" data-act="inv-dm" ${canF ? '' : 'disabled'}>Debit memo</button>`;
-  if (ok && !i.paid && !i.credit && !i.pos) acts += `<button class="btn d" data-act="inv-cancel" ${canF ? '' : 'disabled'}>Cancel invoice</button>`;
+  if (ok && i.kind !== 'DM' && i.lines.some(l => !l.cm)) acts += `<button class="btn" data-act="inv-cm" ${canS ? '' : 'disabled title="Sales only"'}>Credit memo</button>`;
+  if (ok && i.kind !== 'DM') acts += `<button class="btn" data-act="inv-dm" ${canS ? '' : 'disabled title="Sales only"'}>Debit memo</button>`;
+  if (ok && !i.paid && !i.credit && !i.pos) acts += `<button class="btn d" data-act="inv-cancel" ${canS ? '' : 'disabled title="Sales only"'}>Cancel invoice</button>`;
   acts += `<button class="btn" data-act="inv-print">Print / PDF</button><button class="btn" data-act="flow" data-id="${esc(i.id)}">Document flow</button>`;
   const steps = ok ? ['Unpaid', 'Partial', 'Paid'] : ['Cancelled'];
   return CP(esc(i.id), '', [['Invoices', 'invoices']]) + `<div class="bar2"><div class="acts">${acts}</div><div class="status">${steps.map(s => `<span class="${s === i.state ? 'on' : ''}">${s}</span>`).join('')}</div></div>
-  ${ok && !canF ? '<div class="alert w">Payments, memos and cancellations are recorded by the Finance (AR) role.</div>' : ''}
+  ${ok ? `<div class="alert w">Invoices, credit / debit memos and cancellations are handled by Sales (Sales Order Management); payments are recorded by Finance (AR).${canF || canS ? '' : ' Sign in with one of those roles to try it.'}</div>` : ''}
   ${!ok ? `<div class="alert b">Cancelled on ${fmtD(i.cancelled)} by ${esc(i.cancelDoc)}. The accounting document was reversed and the deliveries are back in the billing due list.</div>` : ''}
   ${ok && bal(i) < -1 ? `<div class="alert w">Customer credit of ${rp(-bal(i))} after the credit memo: refund it or offset it against the next invoice.</div>` : ''}
   <div class="card"><div class="mut small">${K} · company code ${esc(D.org.cc.id)}</div><div class="docno">${esc(i.id)}</div><div class="fields"><div class="f"><label>Bill-to party</label>${esc(cust(i.cust).name)}</div>
@@ -35,6 +35,18 @@ V.inv = () => {
   <div class="tot">${i.disc ? `<div><span class="mut">Gross value</span><span>${rp(i.base)}</span></div><div><span class="mut">Discount</span><span>– ${rp(i.disc)}</span></div>` : ''}<div><span class="mut">Net value (DPP)</span><span>${rp(i.net ?? i.total)}</span></div><div><span class="mut">PPN ${esc(D.rules.ppn)}%</span><span>${rp(i.tax || 0)}</span></div><div class="big"><span>Total</span><span>${rp(i.total)}</span></div><div><span class="mut">Paid</span><span>${rp(i.paid)}</span></div>${i.credit ? `<div><span class="mut">Credit memos</span><span>– ${rp(i.credit)}</span></div>` : ''}<div><span class="mut">Remaining balance</span><span><b>${ok ? rp(bal(i)) : '–'}</b></span></div></div>
   ${pays.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Payments</h3><table><tbody>${pays.map(p => `<tr><td>${esc(p.id)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('')}</tbody></table>` : ''}
   ${cms.length || dms.length ? `<h3 style="margin:14px 0 6px;font-size:16px">Credit & debit memos</h3><table><tbody>${cms.map(m => `<tr><td>${esc(m.id)}</td><td>Credit memo</td><td>${fmtD(m.date)}</td><td class="small">${esc(m.reason)}${m.restock ? ' · goods returned to stock' : ''}</td><td class="r">– ${rp(m.total)}</td></tr>`).join('')}${dms.map(m => `<tr><td><a href="#" data-open="inv" data-id="${esc(m.id)}">${esc(m.id)}</a></td><td>Debit memo</td><td>${fmtD(m.date)}</td><td class="small">${esc(m.lines[0].desc)}</td><td class="r">${rp(m.total)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+};
+// Finance: incoming payments against the invoices handed over by Sales
+V.payments = () => {
+  const open = D.invoices.filter(i => live(i) && bal(i) > 1).sort((a, b) => a.due < b.due ? -1 : 1);
+  const pays = flt([...D.payments].reverse(), p => p.id + p.inv + cust((D.invoices.find(i => i.id === p.inv) || {}).cust).name + p.method);
+  const t = ds(today());
+  return CP('Incoming Payments', SR('Search payment, invoice, customer…')) + `<p class="small mut" style="margin-top:-6px">Invoices come from Sales (Sales Order Management). Finance records the customer payments here; each payment clears receivables and posts a cash / bank journal entry.</p>
+  <div class="card" style="margin-bottom:14px"><h3 style="font-size:16px;margin-bottom:8px">Open invoices (${open.length})</h3><div class="scroll"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Due date</th><th class="r">Total</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>
+  ${open.map(i => `<tr class="click" data-open="inv" data-id="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td>${esc(cust(i.cust).name)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.due)}${i.due < t ? ' <span class="tag b">Overdue</span>' : ''}</td><td class="r">${rp(i.total)}</td><td class="r"><b>${rp(bal(i))}</b></td><td>${tagState(i.state)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No open invoices.</td></tr>'}</tbody></table></div>
+  <p class="small mut" style="margin:8px 0 0">Open an invoice and choose <b>Record payment</b>.</p></div>
+  <div class="card"><h3 style="font-size:16px;margin-bottom:8px">Payment history</h3><div class="scroll"><table><thead><tr><th>Payment</th><th>Invoice</th><th>Customer</th><th>Date</th><th>Method</th><th class="r">Amount</th></tr></thead><tbody>
+  ${pays.map(p => `<tr class="click" data-open="inv" data-id="${esc(p.inv)}"><td><b>${esc(p.id)}</b></td><td>${esc(p.inv)}</td><td>${esc(cust((D.invoices.find(i => i.id === p.inv) || {}).cust).name)}</td><td>${fmtD(p.date)}</td><td>${esc(p.method)}</td><td class="r">${rp(p.amt)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">No payments yet.</td></tr>'}</tbody></table></div></div>`;
 };
 V.memos = () => {
   const rows = flt([...D.memos.map(m => ({...m, t: 'Credit memo', ref: m.inv, sign: -1})), ...D.invoices.filter(i => i.kind === 'DM').map(m => ({...m, t: 'Debit memo', reason: m.lines[0].desc, sign: 1}))].sort((a, b) => a.date < b.date ? 1 : -1), m => m.id + m.ref + cust(m.cust).name + m.reason);

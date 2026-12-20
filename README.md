@@ -10,10 +10,10 @@ ERP prototype for **PT Megah Abadi**, a gold and silver jewelry company. Built f
 
 | Module | Main screens |
 |---|---|
-| **Sales Order Management** | Dashboard, Inquiries, Quotations, Sales Orders, Approvals, Customers, POS Cashier, Cashier Sessions, POS Transactions, Sales Analysis, Pricelist, Sales Rules, Organization Structure |
+| **Sales Order Management** | Dashboard, Inquiries, Quotations, Sales Orders, Approvals, Delivery Due List, Billing Due List, Invoices, Credit & Debit Memos, Customers, POS Cashier, Cashier Sessions, POS Transactions, Sales Analysis, Pricelist, Sales Rules, Organization Structure |
 | **Production Planning** | Production Requests (MTO), Work Orders (SPK) |
-| **Inventory** | Stock Report, Delivery Due List, Outbound Deliveries, Goods Issues, FG Serial Trace, FG Products, Raw Materials, Locations & Branches |
-| **Finance** | Billing Due List, Invoices, Credit & Debit Memos, Journal Entries, Trial Balance, AR Aging |
+| **Inventory** | Stock Report, Outbound Deliveries, Goods Issues, FG Serial Trace, FG Products, Raw Materials, Locations & Branches |
+| **Finance** | Incoming Payments, Journal Entries, Trial Balance, AR Aging |
 | **Purchasing** | Overview, Purchase Requests, Purchase Orders, Goods Receipts, Supplier Bills, Suppliers |
 
 ## Highlights
@@ -32,11 +32,11 @@ Each stakeholder signs in with their own account and sees only their menus:
 
 | Role | Responsibilities |
 |---|---|
-| Sales | Inquiries, quotations, sales orders, POS |
+| Sales | Inquiries, quotations, sales orders, deliveries from the due list, invoices and credit / debit memos, POS |
 | Sales Supervisor | Approvals, pricing, sales rules |
 | Production Planning (PPIC) | MTO requests, work orders |
 | Inventory | Stock, picking, goods issue, serial trace |
-| Finance | Billing, journals, receivables |
+| Finance | Incoming payments, journals, trial balance, AR aging |
 | Purchasing | Requisitions, purchase orders, supplier bills |
 
 ## Tech stack

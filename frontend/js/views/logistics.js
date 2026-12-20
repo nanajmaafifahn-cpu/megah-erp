@@ -9,21 +9,21 @@ V.duelist = () => {
   const F = state.dl || (state.dl = {sp: '', date: ds(addDays(today(), 7))});
   const rows = D.sos.filter(s => kindOf(s) === 'SO' && s.state === 'Sales Order').flatMap(s => openLines(s).map(x => ({...x, due: confDate(s)})))
     .filter(x => (!F.sp || x.so.shipPt === F.sp) && x.due <= F.date).sort((a, b) => a.due < b.due ? -1 : 1);
-  const canG = state.role === 'gudang';
+  const canG = sells();
   return CP('Delivery Due List', canG ? '<button class="btn" data-act="foc-new">+ Delivery without reference</button>' : '') + `<div class="card" style="margin-bottom:14px"><div class="fields" style="margin:0"><div class="f"><label for="dlSp">Shipping point</label><select id="dlSp"><option value="">All shipping points</option>${D.shipPts.map(p => `<option value="${p.id}" ${p.id === F.sp ? 'selected' : ''}>${p.id} · ${esc(p.name)}</option>`).join('')}</select></div><div class="f"><label for="dlDate">Selection date (deliveries due by)</label><input id="dlDate" type="date" value="${esc(F.date)}"></div></div>
   <p class="small mut" style="margin:6px 0 0">Select the lines to ship. Lines of the same customer and shipping point are combined into one outbound delivery (order combination); leave lines unticked to ship them later (partial delivery).</p></div>
   <div class="card"><div class="scroll"><table><thead><tr><th></th><th>Sales order</th><th>Customer</th><th>Item</th><th>Serial</th><th>Location</th><th>Shipping point</th><th>Due (confirmed)</th></tr></thead><tbody>
   ${rows.map(x => { const s = ser(x.l.serial); return `<tr><td><input type="checkbox" class="dlsel" value="${esc(x.so.id)}|${x.i}" ${canG ? 'checked' : 'disabled'} aria-label="Select line"></td><td><a href="#" data-open="so" data-id="${esc(x.so.id)}"><b>${esc(x.so.id)}</b></a></td><td>${esc(cust(x.so.cust).name)}</td><td>${esc(item(x.l.item).name)}</td><td>${esc(x.l.serial)}</td><td class="small">${esc(loc(s.loc).name)}</td><td>${esc(x.so.shipPt)}</td><td>${fmtD(x.due)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="mut">No sales order lines are due for delivery by this date.</td></tr>'}</tbody></table></div>
-  ${rows.length ? `<div class="acts" style="margin-top:10px"><button class="btn g" data-act="dl-create" ${canG ? '' : 'disabled title="Inventory only"'}>Create deliveries for selected lines</button></div>` : ''}
-  ${canG ? '' : '<div class="alert w">Deliveries from this worklist are created by the Inventory role.</div>'}</div>`;
+  ${rows.length ? `<div class="acts" style="margin-top:10px"><button class="btn g" data-act="dl-create" ${canG ? '' : 'disabled title="Sales only"'}>Create deliveries for selected lines</button></div>` : ''}
+  ${canG ? '' : '<div class="alert w">Deliveries from this worklist are created by Sales (Sales Order Management); Inventory then picks and posts the goods issue.</div>'}</div>`;
 };
 
 V.do = () => {
   const d = D.dos.find(x => x.id === state.id); if (!d) return CP('Delivery not found', '', [['Outbound Deliveries', 'deliveries']]);
-  const gi = d.state === 'Goods Issued', canG = state.role === 'gudang', canF = state.role === 'fin', billRel = d.type === 'Standard';
+  const gi = d.state === 'Goods Issued', canG = state.role === 'gudang', canF = sells(), billRel = d.type === 'Standard';
   let acts = '';
   if (!gi) acts += `<button class="btn g" data-act="do-gi" ${d.state === 'Picked' && canG ? '' : 'disabled'}>Post goods issue</button>`;
-  if (gi && billRel && !d.inv) acts += `<button class="btn g" data-act="do-bill" ${canF ? '' : 'disabled title="Finance only"'}>Create invoice</button>`;
+  if (gi && billRel && !d.inv) acts += `<button class="btn g" data-act="do-bill" ${canF ? '' : 'disabled title="Sales only (Sales Order Management)"'}>Create invoice</button>`;
   acts += `<button class="btn" data-act="flow" data-id="${esc(d.id)}">Document flow</button>`;
   const g = d.gi ? D.gis.find(x => x.id === d.gi) : null;
   return CP(esc(d.id), '', [['Outbound Deliveries', 'deliveries']]) + `

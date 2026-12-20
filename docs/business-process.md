@@ -14,10 +14,15 @@ Inquiry → Quotation → Sales Order → (Supervisor approval) → Outbound Del
 | Inquiry / Quotation | Sales | Customer request and priced offer, valid 14 days |
 | Sales Order | Sales | Availability, credit limit and pricing checks |
 | Approval | Sales Supervisor | Needed when net value > Rp 50,000,000, discount > 5 %, or the customer's credit limit is exceeded |
-| Outbound Delivery | Sales / Inventory | Created from the confirmed sales order |
+| Outbound Delivery | Sales | Created from the Delivery Due List (SOM) and handed to Inventory |
 | Picking | Inventory | Each FG serial is scanned (typed, barcode scanner, or uploaded barcode/QR image) and must match the delivery |
 | Goods Issue | Inventory | Reduces warehouse stock, posts inventory value to cost of goods sold |
-| Invoice & Payment | Finance | Billing after goods issue; automatic journal entries and trial balance |
+| Invoice | Sales | Billing Due List (SOM): invoice after goods issue, posted automatically to receivables, sales and output VAT |
+| Payment | Finance | Incoming Payments: clears receivables and posts the cash / bank entry; AR aging and trial balance |
+
+## Module boundaries
+
+Sales Order Management covers everything from the inquiry to the invoice (as in SAP SD): it hands MTO requests to Production Planning, deliveries to Inventory and invoices to Finance. Inventory picks and posts the goods issue; Finance records payments and keeps the books.
 
 ## Production strategy: hybrid MTS + MTO
 

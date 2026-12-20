@@ -1,12 +1,12 @@
 /* ================= state & routing ================= */
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
-  {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['inquiries', 'Inquiries'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Sales Rules'], ['org', 'Organization Structure']]},
+  {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['inquiries', 'Inquiries'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['duelist', 'Delivery Due List'], ['billing', 'Billing Due List'], ['invoices', 'Invoices'], ['memos', 'Credit & Debit Memos'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Sales Rules'], ['org', 'Organization Structure']]},
   {id: 'ppc', label: 'Production Planning', sub: [['mto', 'Production Requests (MTO)'], ['spk', 'Work Orders (SPK)']]},
-  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['duelist', 'Delivery Due List'], ['deliveries', 'Outbound Deliveries'], ['gis', 'Goods Issues'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
-  {id: 'fin', label: 'Finance', sub: [['billing', 'Billing Due List'], ['invoices', 'Invoices'], ['memos', 'Credit & Debit Memos'], ['journal', 'Journal Entries'], ['ledger', 'Trial Balance'], ['aging', 'AR Aging']]},
+  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['deliveries', 'Outbound Deliveries'], ['gis', 'Goods Issues'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
+  {id: 'fin', label: 'Finance', sub: [['payments', 'Incoming Payments'], ['journal', 'Journal Entries'], ['ledger', 'Trial Balance'], ['aging', 'AR Aging']]},
   {id: 'pur', label: 'Purchasing', sub: [['purchasing', 'Overview'], ['preqs', 'Purchase Requests'], ['porders', 'Purchase Orders'], ['grns', 'Goods Receipts'], ['bills', 'Supplier Bills'], ['suppliers', 'Suppliers']]}];
-const VMAP = {so: 'som', do: 'stk', inv: 'fin'};
+const VMAP = {so: 'som', do: 'stk', inv: 'som'};
 const VSUB = {so: 'orders', do: 'deliveries', inv: 'invoices'};
 const ICONS = {
   som: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
@@ -18,13 +18,13 @@ const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id ==
 const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
 // which features each stakeholder sees; document detail pages (so/do/inv) open from links for everyone
 const ACCESS = {
-  sales: ['dashboard', 'inquiries', 'quotations', 'orders', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'org', 'stock', 'deliveries', 'trace', 'products'],
-  sup: ['dashboard', 'inquiries', 'quotations', 'orders', 'approvals', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'org', 'stock', 'deliveries', 'trace', 'aging'],
+  sales: ['dashboard', 'inquiries', 'quotations', 'orders', 'duelist', 'billing', 'invoices', 'memos', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'org', 'stock', 'deliveries', 'trace', 'products'],
+  sup: ['dashboard', 'inquiries', 'quotations', 'orders', 'approvals', 'duelist', 'billing', 'invoices', 'memos', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'org', 'stock', 'deliveries', 'trace', 'aging'],
   ppic: ['mto', 'spk', 'stock', 'trace', 'products', 'materials', 'purchasing', 'preqs', 'porders'],
-  gudang: ['stock', 'duelist', 'deliveries', 'gis', 'trace', 'products', 'materials', 'locations', 'mto', 'purchasing', 'porders', 'grns'],
-  fin: ['billing', 'invoices', 'memos', 'journal', 'ledger', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'org', 'purchasing', 'porders', 'bills', 'suppliers'],
+  gudang: ['stock', 'deliveries', 'gis', 'trace', 'products', 'materials', 'locations', 'mto', 'purchasing', 'porders', 'grns'],
+  fin: ['payments', 'invoices', 'memos', 'journal', 'ledger', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'org', 'purchasing', 'porders', 'bills', 'suppliers'],
   pur: ['purchasing', 'preqs', 'porders', 'grns', 'bills', 'suppliers', 'materials', 'stock']};
-const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'invoices', pur: 'purchasing'};
+const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'payments', pur: 'purchasing'};
 const can = v => ['so', 'do', 'inv', 'mto-form'].includes(v) || (ACCESS[state.role] || []).includes(v);
 const visMenus = () => MENUS.map(m => ({...m, sub: (m.sub || []).filter(([v]) => can(v))})).filter(m => m.sub.length);
 const sells = () => ['sales', 'sup'].includes(state.role);

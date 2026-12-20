@@ -177,7 +177,7 @@ document.addEventListener('click', e => {
     postGI(dd); return render();
   }
   // billing
-  if (['do-bill', 'bill-sel', 'bill-all', 'inv-cm', 'inv-cm-ok', 'inv-dm', 'inv-dm-ok', 'inv-cancel'].includes(a) && state.role !== 'fin') return toast('Only Finance can do this', true);
+  if (['do-bill', 'bill-sel', 'bill-all', 'inv-cm', 'inv-cm-ok', 'inv-dm', 'inv-dm-ok', 'inv-cancel'].includes(a) && !sells()) return toast('Billing is done by Sales (Sales Order Management)', true);
   if (a === 'do-bill') { const inv = createInvoice([D.dos.find(x => x.id === state.id)]); return go('inv', inv.id); }
   if (a === 'bill-sel' || a === 'bill-all') {
     const due = D.dos.filter(x => x.type === 'Standard' && x.state === 'Goods Issued' && !x.inv);
