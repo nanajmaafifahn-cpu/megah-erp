@@ -359,6 +359,27 @@ tr.click:hover td{background:var(--goldsoft)}
 .modal{background:rgb(15 23 42/.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .modal .box{border-radius:20px;padding:24px;box-shadow:0 30px 60px -20px rgb(0 0 0/.35);border:1px solid var(--line)}
 .modal .box.wide{width:min(940px,100%)}
+/* ---- dashboard charts ---- */
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:1000px){.g21{grid-template-columns:1fr}}
+.viz{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--gl:light-dark(#e7e7e7,#303030);--ax:light-dark(#c2c2c2,#474747)}
+.viz .vh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.viz .vh p{margin:4px 0 0}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.viz .gl{stroke:var(--gl);stroke-width:1}.viz .ax{stroke:var(--ax);stroke-width:1}
+.viz .tk{fill:var(--mut);font-size:15px;font-variant-numeric:tabular-nums}
+.viz path.s1{fill:var(--s1)}.viz path.s2{fill:var(--s2)}
+.viz .hit{fill:transparent;cursor:crosshair;outline:none}.viz .hit:hover,.viz .hit:focus-visible{fill:color-mix(in srgb,var(--ink) 6%,transparent)}
+.lg{display:flex;gap:14px;font-size:13px;color:var(--mut)}.lg span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}.sw.s1{background:var(--s1,#257de0)}.sw.s2{background:var(--s2,#f47230)}
+.viz details{margin-top:8px}.viz summary{cursor:pointer;color:var(--mut)}
+.hb{display:grid;gap:4px}
+.hbr{display:grid;grid-template-columns:minmax(0,150px) 1fr 34px;align-items:center;gap:10px;border:0;background:none;padding:6px 4px;border-radius:8px;text-align:left;font-size:13px;color:var(--ink)}
+.hbr:not([disabled]):hover{background:var(--soft)}.hbr[disabled]{cursor:default}
+.hbr .hl{color:var(--mut)}.hbr .ht{height:14px}.hbr .ht i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0}
+.hbr .hv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.5;box-shadow:0 10px 30px -10px rgb(0 0 0/.3);display:none;max-width:260px}
+#tip .sw{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624)}
 .modal h3{font-weight:800}
 #toast{border-radius:12px;padding:12px 18px;box-shadow:var(--sh2);font-weight:500}
 footer{max-width:1380px;padding:8px 28px 32px}
@@ -373,6 +394,7 @@ td .acts .btn{min-height:32px;padding:5px 10px;font-size:12.5px}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div id="toast" role="status"></div>
+<div id="tip" role="tooltip"></div>
 <footer><span>ERP course project prototype · all data is sample (dummy) data and is stored only in this browser.</span><button id="reset">Reset sample data</button></footer>
 
 <script>
@@ -400,6 +422,9 @@ const ROLES = [
   {id: 'pur', name: 'Purchasing', branch: 'HO', u: 'purchasing', pw: 'purchasing123'},
 ];
 const KEY = 'megah-erp-som-v3';
+// letterhead data for printed documents (sample company data for the course project)
+const COMPANY = {id: '1000', name: 'PT Megah Abadi', cur: 'IDR', addr: 'Jl. Kemang Raya No. 18, Jakarta Selatan 12730', phone: '(021) 555-0188', email: 'sales@megahabadi.co.id', npwp: '01.234.567.8-012.000'};
+const CUST_ADDR = {C001: '', C002: 'Jl. Pasar Baru No. 45, Jakarta Pusat 10710', C003: 'Jl. Pemuda No. 112, Semarang 50132', C004: 'Jl. Otto Iskandardinata No. 77, Bandung 40251', C005: 'Jl. Bintaro Utama 3 No. 9, Tangerang Selatan 15225', C006: 'Jl. Raya Darmo No. 30, Surabaya 60264'};
 
 function seed() {
   const D = {seq: {}, logs: []};
@@ -419,7 +444,7 @@ function seed() {
     {id: 'RES', name: 'Reseller Price', tipe: 'Reseller', g: {'24K': 1395000, '22K': 1280000, '18K': 1045000, '17K': 985000, 'Silver 925': 18500}}];
   D.rules = {maxNoApproval: 50000000, maxDisc: 5, creditBlock: true, ppn: 11, leadDays: 7, autoDlv: false};
   // SAP-style organizational structure: company code > sales organization > distribution channel / division
-  D.org = {cc: {id: '1000', name: 'PT Megah Abadi', cur: 'IDR'},
+  D.org = {cc: {...COMPANY},
     sorg: [{id: '1000', name: 'Sales Org Indonesia', cc: '1000'}],
     dch: [{id: '10', name: 'Retail (store & walk-in)'}, {id: '20', name: 'Reseller / wholesale'}, {id: '30', name: 'Exhibition / event'}],
     div: [{id: '00', name: 'Cross-division'}, {id: '01', name: 'Gold jewelry'}, {id: '02', name: 'Silver jewelry'}]};
@@ -441,6 +466,7 @@ function seed() {
     {id: 'C004', name: 'Toko Emas Cahaya Baru', tipe: 'Reseller', phone: '0817-4400-9921', limit: 80000000, termin: 14, branch: 'CB'},
     {id: 'C005', name: 'Mrs. Lestari Wulandari', tipe: 'Retail', phone: '0821-7788-3301', limit: 20000000, termin: 7, branch: 'TP'},
     {id: 'C006', name: 'Mr. Hendra Gunawan', tipe: 'Retail', phone: '0856-1122-8890', limit: 0, termin: 0, branch: 'CS'}];
+  D.customers.forEach(c => c.addr = CUST_ADDR[c.id] || '');
   D.items = [
     {id: 'FG-CC18-01', name: 'Solitaire Ring', cat: 'Ring', fam: 'Solitaire', kadar: '18K', ongkos: 450000, bw: 3.2},
     {id: 'FG-CC22-02', name: 'Classic Plain Ring', cat: 'Ring', fam: 'Plain', kadar: '22K', ongkos: 250000, bw: 4.1},
@@ -501,6 +527,8 @@ const taxOf = net => Math.round((+net || 0) * (+D.rules.ppn || 0) / 100);
 const soTax = so => taxOf(soTotal(so));
 const soGross = so => Math.round(soTotal(so)) + soTax(so);
 const soBase = so => so.lines.reduce((a, l) => a + lineCalc(l, so.pl).base, 0);
+// payment terms: per-document override, else the customer master
+const soTerm = so => so.termin != null && so.termin !== '' ? +so.termin : (cust(so.cust).termin || 0);
 const custDch = c => cust(c).dch || (cust(c).tipe === 'Reseller' ? '20' : '10');
 const plForDch = dch => dch === '20' ? 'RES' : 'RET';
 const shipFor = b => (D.shipPts.find(p => p.branch === b) || D.shipPts[0]).id;
@@ -611,6 +639,7 @@ function checkSO(so) {
 function copyDoc(src, kind, at) {
   const n = JSON.parse(JSON.stringify(src));
   Object.assign(n, {id: nextNo(...KNUM[kind]), kind, ref: src.id, date: ds(at0(at)), user: role().name, state: 'Draft', approvedBy: ''});
+  if (kind === 'QUO') n.validTo = ds(addDays(at0(at), 14)); else delete n.validTo;
   delete n.confirmed;
   n.lines = n.lines.map(l => {
     delete l.do; delete l.inv;
@@ -682,7 +711,7 @@ function createInvoice(dos, at, silent) {
   dos.forEach(d => d.lines.forEach(dl => { const so = doc(dl.so), l = so.lines[dl.li], lc = lineCalc(l, so.pl); lines.push({item: l.item, serial: l.serial, so: so.id, do: d.id, base: Math.round(lc.base), sub: Math.round(lc.sub)}); }));
   const base = lines.reduce((x, l) => x + l.base, 0), net = lines.reduce((x, l) => x + l.sub, 0), tax = taxOf(net);
   const sos = [...new Set(lines.map(l => l.so))];
-  const inv = {id: nextNo('inv', 'INV'), kind: 'INV', so: sos[0], sos, dos: dos.map(d => d.id), pos: '', cust: c.id, date: ds(a), due: ds(addDays(a, c.termin || 0)), base, disc: base - net, net, tax, total: net + tax, paid: 0, credit: 0, state: 'Unpaid', lines};
+  const inv = {id: nextNo('inv', 'INV'), kind: 'INV', so: sos[0], sos, dos: dos.map(d => d.id), pos: '', cust: c.id, date: ds(a), due: ds(addDays(a, soTerm(doc(sos[0])))), base, disc: base - net, net, tax, total: net + tax, paid: 0, credit: 0, state: 'Unpaid', lines};
   D.invoices.push(inv);
   dos.forEach(d => d.inv = inv.id);
   lines.forEach(l => { const so = doc(l.so), sl = so.lines.find(x => x.serial === l.serial); if (sl) sl.inv = inv.id; });
@@ -899,13 +928,25 @@ function addLine(so, it, disc = 0) {
 }
 
 /* print-ready documents (quotation / SO and POS receipt) */
-const PRINT_CSS = `*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12px;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:12px}.logo{width:42px;height:42px;border-radius:9px;background:linear-gradient(135deg,#f0cf86,#c9a24a);color:#13295a;font:800 24px Arial;display:flex;align-items:center;justify-content:center}
+const PRINT_CSS = `*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11.5px;line-height:1.45;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:12px}.logo{width:42px;height:42px;border-radius:9px;background:linear-gradient(135deg,#f0cf86,#c9a24a);color:#13295a;font:800 24px Arial;display:flex;align-items:center;justify-content:center;flex:none}
 .co{font-size:16px;color:#13295a;font-weight:800}.ttl{margin-left:auto;text-align:right;font:800 22px Arial;color:#13295a}.sm{font-size:10px;color:#555;font-weight:400}
 table{width:100%;border-collapse:collapse}.meta td{padding:3px 6px;vertical-align:top}.meta td:nth-child(odd){color:#555;width:17%}
-.ln{margin:14px 0}.ln th{background:#13295a;color:#fff;text-align:left;padding:6px 5px;font-size:10.5px}.ln td{border-bottom:1px solid #ddd;padding:6px 5px}.ln tfoot td{border-top:2px solid #13295a;border-bottom:0;font-size:13px}
-.r{text-align:right}.c{text-align:center}.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px;text-align:center}.sig b{display:block;border-top:1px solid #999;margin-top:48px;padding-top:4px}
-hr{border:0;border-top:1px dashed #999;margin:8px 0}@page{size:A4;margin:14mm}`;
+.ln{margin:10px 0}.ln th{background:#13295a;color:#fff;text-align:left;padding:6px 5px;font-size:10px}.ln td{border-bottom:1px solid #ddd;padding:6px 5px;vertical-align:top}.ln tfoot td{border-top:2px solid #13295a;border-bottom:0;font-size:13px}
+.r{text-align:right}.c{text-align:center}.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:26px;text-align:center}.sig b{display:block;border-top:1px solid #999;margin-top:56px;padding-top:4px}
+hr{border:0;border-top:1px dashed #999;margin:8px 0}@page{size:A4;margin:14mm}
+.lh{display:flex;gap:14px;align-items:center;border-bottom:3px solid #c9a24a;padding-bottom:10px}.lh .logo{width:56px;height:56px;border-radius:12px;font-size:32px}
+.lh .co{font-weight:400;font-size:10.5px;color:#444}.lh .co b{display:block;font-size:19px;color:#13295a;letter-spacing:.05em;margin-bottom:2px}.lh .co span{display:block}
+.dt{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:16px 0 12px}.dt .t{font:800 26px Arial;color:#13295a;letter-spacing:.06em}.dt .sub{color:#9c7424;font-size:12px;font-style:italic}
+.kv{width:auto}.kv td{padding:2px 0 2px 12px;vertical-align:top}.kv td:first-child{color:#555;white-space:nowrap;padding-left:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box{border:1px solid #d9d9d9;border-radius:6px;padding:10px 12px}
+.cap{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9c7424;margin-bottom:4px}
+.intro{margin:14px 0 4px}.sum{display:grid;grid-template-columns:1fr 280px;gap:18px;align-items:start;margin-top:4px}
+.words{border-left:3px solid #c9a24a;background:#faf6ec;padding:8px 10px}.words i{display:block;margin-top:2px}
+.tot td{padding:3px 0}.tot td:last-child{text-align:right}.tot tr.g td{border-top:2px solid #13295a;padding-top:6px;font-size:14px;font-weight:800;color:#13295a}
+.tc{margin-top:14px;font-size:10.5px}.tc ol{margin:4px 0 0;padding-left:18px}.tc li{margin:2px 0}
+.foot{margin-top:18px;border-top:1px solid #ddd;padding-top:6px;font-size:9px;color:#777;text-align:center}
+.ln,.tot,.sig,.box{break-inside:avoid}`;
 function printHTML(title, body, narrow) {
   const f = document.createElement('iframe'); f.title = title; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
   const w = f.contentWindow; w.document.open();
@@ -913,20 +954,48 @@ function printHTML(title, body, narrow) {
   w.onafterprint = () => setTimeout(() => f.remove(), 500); setTimeout(() => f.remove(), 120000);
   setTimeout(() => { w.focus(); w.print(); }, 250);
 }
-const PHEAD = (title, no, sub) => `<div class="hd"><div class="logo">M</div><div><div class="co">PT MEGAH ABADI</div><div class="sm">Gold &amp; Silver Jewelry · Company code ${esc(D.org.cc.id)}${sub ? ' · ' + esc(sub) : ''}</div></div><div class="ttl">${title}<div class="sm">${esc(no)}</div></div></div>`;
+const PHEAD = (title, no) => LETTERHEAD() + `<div class="dt"><div class="t">${title}</div><table class="kv"><tr><td>Number</td><td><b>${esc(no)}</b></td></tr></table></div>`;
 const PTOT = (cols, rows) => rows.map(([l, v, b]) => `<tr><td colspan="${cols}" class="r">${b ? '<b>' + l + '</b>' : l}</td><td class="r">${b ? '<b>' + rp(v) + '</b>' : rp(v)}</td></tr>`).join('');
+// amount in Indonesian words for printed documents ("terbilang")
+const terbilang = n => {
+  const s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  const f = x => x < 12 ? s[x] : x < 20 ? f(x - 10) + ' belas' : x < 100 ? f(Math.floor(x / 10)) + ' puluh' + (x % 10 ? ' ' + f(x % 10) : '')
+    : x < 200 ? 'seratus' + (x - 100 ? ' ' + f(x - 100) : '') : x < 1000 ? f(Math.floor(x / 100)) + ' ratus' + (x % 100 ? ' ' + f(x % 100) : '')
+    : x < 2000 ? 'seribu' + (x - 1000 ? ' ' + f(x - 1000) : '') : x < 1e6 ? f(Math.floor(x / 1e3)) + ' ribu' + (x % 1e3 ? ' ' + f(x % 1e3) : '')
+    : x < 1e9 ? f(Math.floor(x / 1e6)) + ' juta' + (x % 1e6 ? ' ' + f(x % 1e6) : '') : x < 1e12 ? f(Math.floor(x / 1e9)) + ' miliar' + (x % 1e9 ? ' ' + f(x % 1e9) : '')
+    : f(Math.floor(x / 1e12)) + ' triliun' + (x % 1e12 ? ' ' + f(x % 1e12) : '');
+  const v = Math.floor(Math.abs(+n || 0)), w = v ? f(v) : 'nol';
+  return w.charAt(0).toUpperCase() + w.slice(1) + ' rupiah';
+};
+const LETTERHEAD = () => { const C = D.org.cc; return `<div class="lh"><div class="logo">M</div><div class="co"><b>${esc(C.name.toUpperCase())}</b><span>Gold &amp; Silver Jewelry · Manufacturer &amp; Retailer</span><span>${esc(C.addr || '')}</span><span>Tel ${esc(C.phone || '-')} · ${esc(C.email || '')} · NPWP ${esc(C.npwp || '-')}</span></div></div>`; };
+// printed inquiry / quotation / sales order, laid out as a physical business document
 function soDocHTML(so) {
-  const c = cust(so.cust), k = kindOf(so), pl = D.pricelists.find(p => p.id === so.pl) || {}, net = Math.round(soTotal(so)), tax = taxOf(net), base = Math.round(soBase(so));
-  return PHEAD(KIND[k].toUpperCase(), so.id, br(so.branch).name) + `
-  <table class="meta"><tr><td>Sold-to party</td><td><b>${esc(c.name)}</b> (${esc(c.id)})<br>${esc(c.phone)}</td><td>Date</td><td>${fmtD(so.date)}</td></tr>
-  <tr><td>Sales area</td><td>${esc(salesArea(so))}<br><span class="sm">${esc(orgName('dch', so.dch))} · ${esc(orgName('div', so.div))}</span></td><td>Requested delivery</td><td>${so.reqDate ? fmtD(so.reqDate) : '–'}${k === 'SO' && so.state !== 'Draft' ? `<br><span class="sm">Confirmed ${fmtD(confDate(so))}</span>` : ''}</td></tr>
-  <tr><td>Pricelist</td><td>${esc(pl.name)}</td><td>Payment terms</td><td>${c.termin ? c.termin + ' days' : 'Cash'}</td></tr>
-  <tr><td>Shipping point</td><td>${esc(shp(so.shipPt).name)}</td><td>Customer PO</td><td>${esc(so.po || '–')}</td></tr>
-  <tr><td>Reference</td><td>${so.ref ? esc(KIND[kindOf(doc(so.ref))] + ' ' + so.ref) : '–'}</td><td>Status</td><td>${esc(so.state)}</td></tr></table>
-  <table class="ln"><thead><tr><th>No</th><th>Product</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Net value</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${(i + 1) * 10}</td><td>${esc(it.name)}</td><td>${l.mto ? 'MTO (new production)' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? ' (est.)' : ''}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar))}</td><td class="r">${rp(it.ongkos)}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub)}</td></tr>`; }).join('')}</tbody>
-  <tfoot>${PTOT(8, [['Gross value', base], ['Discount', base - net], ['Net value (DPP)', net], [`PPN ${D.rules.ppn}%`, tax], ['Total incl. PPN', net + tax, 1]])}</tfoot></table>
-  ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}<p class="sm">Price = weight × price per gram for the karat and pricelist + making fee, less discount, plus PPN. Gold prices follow the rate on the confirmation date. Weights for MTO lines are estimates; the final price follows the actual weight.</p>
-  <div class="sig"><div>Prepared by<b>${esc(so.user)}</b></div><div>Approved by<b>${esc(so.approvedBy || ' ')}</b>Sales Supervisor</div><div>Customer<b>${esc(c.name)}</b>Signature &amp; stamp</div></div>`;
+  const c = cust(so.cust), k = kindOf(so), pl = D.pricelists.find(p => p.id === so.pl) || {};
+  const net = Math.round(soTotal(so)), tax = taxOf(net), base = Math.round(soBase(so)), total = net + tax, term = soTerm(so);
+  const T = {INQ: ['INQUIRY', 'Permintaan Penawaran'], QUO: ['QUOTATION', 'Penawaran Harga'], SO: ['SALES ORDER', 'Konfirmasi Pesanan']}[k];
+  const valid = so.validTo || ds(addDays(so.date, 14)), mto = so.lines.some(l => l.mto);
+  const kv = rows => `<table class="kv">${rows.filter(Boolean).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+  const intro = {INQ: `We have recorded your inquiry for the items below. A quotation will follow.`, QUO: `Dear Sir / Madam,<br>Thank you for your interest in our products. We are pleased to offer the following items:`, SO: `Dear Sir / Madam,<br>Thank you for your order. We confirm the following items:`}[k];
+  const terms = [
+    k === 'QUO' ? `Prices follow the gold price per gram on the quotation date and are valid until <b>${fmtD(valid)}</b>. After that date, prices follow the gold rate on the confirmation date.` : `Prices follow the gold price per gram on the order date.`,
+    `Weights are the actual weights of the FG serials listed.${mto ? ' For made-to-order (MTO) items the weight is an estimate; the final price follows the actual weight.' : ''}`,
+    mto ? 'Made-to-order items take about 21 days of production after the order is confirmed.' : `Goods are available from stock and can be delivered from ${fmtD(so.reqDate || so.date)}.`,
+    `Payment: ${term ? `${term} days after the invoice date, by transfer to the company account stated on the invoice` : 'cash or transfer, before or on delivery'}. Totals include PPN ${esc(D.rules.ppn)}%.`,
+    'Goods remain the property of ' + esc(D.org.cc.name) + ' until paid in full.',
+    k === 'QUO' ? 'To accept this offer, sign and stamp this quotation and return it to us, or send your purchase order quoting the number above.' : 'Please check this confirmation and notify us within 2 working days of any difference.'];
+  return LETTERHEAD() + `
+  <div class="dt"><div><div class="t">${T[0]}</div><div class="sub">${T[1]}</div></div>
+  ${kv([['Number', `<b>${esc(so.id)}</b>`], ['Date', fmtD(so.date)], k === 'QUO' && ['Valid until', fmtD(valid)], so.ref && ['Reference', esc(so.ref)]])}</div>
+  <div class="two"><div class="box"><div class="cap">To / Kepada</div><b style="font-size:13px">${esc(c.name)}</b><br>${esc(c.addr || '')}${c.addr ? '<br>' : ''}Tel ${esc(c.phone || '-')}<br><span class="sm">Customer no. ${esc(c.id)} · ${esc(c.tipe)}</span></div>
+  <div class="box"><div class="cap">Details</div>${kv([['Customer PO', esc(so.po || '–')], ['Sales employee', esc(so.user)], ['Payment terms', term ? term + ' days' : 'Cash'], ['Requested delivery', so.reqDate ? fmtD(so.reqDate) : '–'], ['Shipping point', esc(shp(so.shipPt).name)], ['Sales area', esc(salesArea(so))], ['Pricelist', esc(pl.name || '')]])}</div></div>
+  <p class="intro">${intro}</p>
+  <table class="ln"><thead><tr><th>No</th><th>Description</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price / gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Amount (Rp)</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td><b>${esc(it.name)}</b><br><span class="sm">${esc(it.id)} · ${esc(it.cat)}</span></td><td>${l.mto ? 'Made to order' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? '<br><span class="sm">estimate</span>' : ''}</td><td class="r">${rp(pricePerGram(so.pl, it.kadar)).replace('Rp ', '')}</td><td class="r">${rp(it.ongkos).replace('Rp ', '')}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub).replace('Rp ', '')}</td></tr>`; }).join('') || '<tr><td colspan="9" class="c">No items</td></tr>'}</tbody></table>
+  <div class="sum"><div class="words"><div class="cap" style="margin:0">Terbilang</div><i>${terbilang(total)}</i></div>
+  <table class="tot"><tr><td>Gross value</td><td>${rp(base)}</td></tr>${base - net ? `<tr><td>Discount</td><td>– ${rp(base - net)}</td></tr>` : ''}<tr><td>Net value (DPP)</td><td>${rp(net)}</td></tr><tr><td>PPN ${esc(D.rules.ppn)}%</td><td>${rp(tax)}</td></tr><tr class="g"><td>Total</td><td>${rp(total)}</td></tr></table></div>
+  ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}
+  ${k === 'INQ' ? '' : `<div class="tc"><div class="cap">Terms &amp; conditions</div><ol>${terms.map(t => `<li>${t}</li>`).join('')}</ol></div>`}
+  <div class="sig"><div>Prepared by<b>${esc(so.user)}</b>Name &amp; signature</div><div>Approved by<b>${esc(so.approvedBy || 'Sales Supervisor')}</b>Name &amp; signature</div><div>${k === 'QUO' ? 'Accepted by customer' : 'Customer'}<b>${esc(c.name)}</b>Signature, stamp &amp; date</div></div>
+  <div class="foot">${esc(D.org.cc.name)} · Company code ${esc(D.org.cc.id)} · ${esc(T[0].charAt(0) + T[0].slice(1).toLowerCase())} ${esc(so.id)} · printed ${fmtT(Date.now())} from Megah ERP</div>`;
 }
 // invoice, debit memo, pro forma or credit memo
 function billDocHTML(i, title) {
@@ -1037,7 +1106,7 @@ const can = v => ['so', 'do', 'inv', 'mto-form'].includes(v) || (ACCESS[state.ro
 const visMenus = () => MENUS.map(m => ({...m, sub: (m.sub || []).filter(([v]) => can(v))})).filter(m => m.sub.length);
 const sells = () => ['sales', 'sup'].includes(state.role);
 
-function go(view, id = null) { state.view = view; state.id = id; state.q = ''; if (view !== 'so') state.draft = null; const h = id ? `${view}-${String(id).replace(/[^A-Za-z0-9]/g, '-')}` : view; try { history.replaceState(null, '', '#' + h); } catch (e) {} render(); window.scrollTo(0, 0); }
+function go(view, id = null) { state.view = view; state.id = id; state.q = ''; state.custTyped = ''; if (view !== 'so') state.draft = null; const h = id ? `${view}-${String(id).replace(/[^A-Za-z0-9]/g, '-')}` : view; try { history.replaceState(null, '', '#' + h); } catch (e) {} render(); window.scrollTo(0, 0); }
 
 function renderNav() {
   const menus = visMenus(), want = menuOf(state.view).id;
@@ -1059,6 +1128,59 @@ const flt = (rows, f) => { const q = state.q.toLowerCase(); return q ? rows.filt
 
 /* ================= views ================= */
 const V = {};
+
+/* ----- dashboard charts (SVG, palette validated for light #fff and dark #171a19 cards) ----- */
+const compact = v => { const a = Math.abs(v), s = v < 0 ? '-' : ''; return a >= 1e9 ? s + +(a / 1e9).toFixed(1) + 'B' : a >= 1e6 ? s + +(a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? s + Math.round(a / 1e3) + 'K' : s + Math.round(a); };
+const niceStep = raw => { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+// column path with a 4px rounded data end and a square end on the baseline
+const colPath = (x, y0, y1, w, up, round) => { if (up ? y0 - y1 < .5 : y1 - y0 < .5) return ''; const r = round ? Math.min(4, Math.abs(y1 - y0), w / 2) : 0; return up
+  ? `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 + r}V${y0}Z`
+  : `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 - r}V${y0}Z`; };
+function salesChart() {
+  const days = [...Array(30)].map((_, k) => ds(addDays(today(), k - 29))), R = salesRows();
+  const sum = f => days.map(d => Math.round(R.filter(i => i.date === d && f(i)).reduce((a, i) => a + i.net, 0)));
+  const so = sum(i => !i.pos), pos = sum(i => !!i.pos);
+  const W = 900, H = 250, L = 52, RM = 10, T = 14, B = 30, pw = W - L - RM, ph = H - T - B;
+  const hi = Math.max(1, ...days.map((_, k) => Math.max(0, so[k]) + Math.max(0, pos[k]))), lo = Math.min(0, ...days.map((_, k) => Math.min(0, so[k]) + Math.min(0, pos[k])));
+  const st = niceStep(hi / 4), top = Math.ceil(hi / st) * st, bot = lo < 0 ? Math.max(Math.floor(lo / st) * st, lo * 1.25) : 0, y = v => T + ph * (top - v) / (top - bot);
+  const band = pw / days.length, bw = Math.min(18, band * .62), g = 2;
+  let grid = '', marks = '', hits = '', xl = '';
+  const ticks = [0]; for (let v = st; v <= top + 1; v += st) ticks.push(v); for (let v = -st; v >= bot - 1; v -= st) ticks.push(v);
+  ticks.forEach(v => grid += `<line x1="${L}" x2="${W - RM}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? 'ax' : 'gl'}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="tk">${compact(v)}</text>`);
+  days.forEach((d, k) => {
+    const x = L + band * k + (band - bw) / 2, a = so[k], b = pos[k];
+    // positives stack upward from the baseline; a negative day (credit memo larger than sales) hangs below it
+    const pa = Math.max(0, a), pb = Math.max(0, b), na = Math.min(0, a), nb = Math.min(0, b);
+    if (pa) marks += `<path class="s1" d="${colPath(x, y(0), y(pa), bw, true, !pb)}"/>`;
+    if (pb) marks += `<path class="s2" d="${colPath(x, pa ? y(pa) - g : y(0), y(pa + pb), bw, true, true)}"/>`;
+    if (na) marks += `<path class="s1" d="${colPath(x, y(0), y(na), bw, false, !nb)}"/>`;
+    if (nb) marks += `<path class="s2" d="${colPath(x, na ? y(na) + g : y(0), y(na + nb), bw, false, true)}"/>`;
+    const tip = `<b>${fmtD(d)}</b><br><i class="sw s1"></i>Sales orders ${rp(a)}<br><i class="sw s2"></i>POS ${rp(b)}<br>Total ${rp(a + b)}`;
+    hits += `<rect x="${L + band * k}" y="${T}" width="${band}" height="${ph}" class="hit" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(fmtD(d) + ': sales orders ' + rp(a) + ', POS ' + rp(b))}"/>`;
+    if (k % 5 === 4 || k === 0) xl += `<text x="${L + band * k + band / 2}" y="${H - 8}" text-anchor="middle" class="tk">${new Date(d).toLocaleDateString('en-GB', {day: '2-digit', month: 'short'})}</text>`;
+  });
+  const tot = so.reduce((a, v) => a + v, 0) + pos.reduce((a, v) => a + v, 0);
+  return `<div class="card viz"><div class="vh"><div><h3>Net sales, last 30 days</h3><p class="small mut">Excl. PPN, net of credit memos · total ${rp(tot)}</p></div>
+  <div class="lg"><span><i class="sw s1"></i>Sales orders</span><span><i class="sw s2"></i>POS</span></div></div>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily net sales for the last 30 days, sales orders and POS stacked">${grid}${marks}${xl}${hits}</svg>
+  <details><summary class="small">Data table</summary><div class="scroll"><table><thead><tr><th>Date</th><th class="r">Sales orders</th><th class="r">POS</th><th class="r">Total</th></tr></thead><tbody>${days.map((d, k) => `<tr><td>${fmtD(d)}</td><td class="r">${rp(so[k])}</td><td class="r">${rp(pos[k])}</td><td class="r">${rp(so[k] + pos[k])}</td></tr>`).join('')}</tbody></table></div></details></div>`;
+}
+function pipelineChart() {
+  const S = D.sos, sum = a => a.reduce((x, v) => x + v, 0);
+  const due = D.dos.filter(d => d.type === 'Standard' && d.state === 'Goods Issued' && !d.inv), openInv = D.invoices.filter(i => live(i) && bal(i) > 1);
+  const rows = [
+    ['Open inquiries', S.filter(s => kindOf(s) === 'INQ' && s.state === 'Open'), 'inquiries', a => sum(a.map(soGross))],
+    ['Open quotations', S.filter(s => kindOf(s) === 'QUO' && ['Draft', 'Quotation Sent'].includes(s.state)), 'quotations', a => sum(a.map(soGross))],
+    ['Orders pending approval', S.filter(s => s.state === 'Pending Approval'), 'approvals', a => sum(a.map(soGross))],
+    ['Order lines to deliver', S.filter(s => kindOf(s) === 'SO' && s.state === 'Sales Order').flatMap(openLines), 'duelist', a => sum(a.map(x => Math.round(lineCalc(x.l, x.so.pl).sub)))],
+    ['Deliveries to pick / issue', D.dos.filter(d => d.state !== 'Goods Issued'), 'deliveries', () => null],
+    ['Deliveries to bill', due, 'billing', a => sum(a.map(d => doNet(d) + taxOf(doNet(d))))],
+    ['Unpaid invoices', openInv, 'invoices', a => sum(a.map(bal))]].map(([l, a, v, f]) => ({l, n: a.length, v, amt: f(a)}));
+  const max = Math.max(1, ...rows.map(r => r.n));
+  return `<div class="card viz"><div class="vh"><div><h3>Order-to-cash worklist</h3><p class="small mut">Open items at each step today${''}</p></div></div>
+  <div class="hb">${rows.map(r => `<button class="hbr" ${can(r.v) ? `data-go="${r.v}"` : 'disabled'} data-tip="${esc(`<b>${r.l}</b><br>${r.n} open item(s)${r.amt != null ? '<br>' + rp(r.amt) : ''}`)}" aria-label="${esc(r.l + ': ' + r.n)}"><span class="hl">${r.l}</span><span class="ht"><i style="width:${r.n ? Math.max(2, r.n / max * 100) : 0}%"></i></span><span class="hv">${r.n}</span></button>`).join('')}</div>
+  <details><summary class="small">Data table</summary><table><thead><tr><th>Step</th><th class="r">Open items</th><th class="r">Value incl. PPN</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.l}</td><td class="r">${r.n}</td><td class="r">${r.amt != null ? rp(r.amt) : '–'}</td></tr>`).join('')}</tbody></table></details></div>`;
+}
 
 V.dashboard = () => {
   const t0 = ds(today()), m0 = ds(new Date(today().getFullYear(), today().getMonth(), 1));
@@ -1085,6 +1207,7 @@ V.dashboard = () => {
     <div class="card kpi" ${can('approvals') ? 'style="cursor:pointer" data-go="approvals"' : ''}><div class="mut small">SOs pending approval / credit block</div><div class="n">${waiting}</div><div class="small mut">${can('approvals') ? 'Click to review' : 'Awaiting supervisor'}</div></div>
     <div class="card kpi"><div class="mut small">Order-to-cash worklist</div><div class="n">${toShip} · ${doOpen} · ${toBill}</div><div class="small mut">to deliver · DOs open · to bill · ${mtoAct} MTO</div></div>
   </div>
+  <div class="grid g21" style="margin-top:14px">${salesChart()}${pipelineChart()}</div>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h3>Sales by location</h3><p class="small mut" style="margin:4px 0 10px">Sales orders and POS, net of credit memos</p>
       ${D.branches.map(b => `<div class="bar"><span>${b.name}</span><span class="t"><i style="width:${Math.max(0, byB[b.id]) / maxB * 100}%"></i></span><span class="r">${rp(byB[b.id])}</span></div>`).join('')}</div>
@@ -1126,7 +1249,7 @@ V.approvals = () => {
 /* ----- sales document form (inquiry / quotation / sales order) ----- */
 function newSO(kind = 'QUO') {
   const r = role(), b = r.branch === 'HO' || !r.branch ? 'HO' : r.branch, c = 'C002', dch = custDch(c);
-  return {id: '', kind, cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(today(), +D.rules.leadDays || 7)), po: '', pl: plForDch(dch), date: ds(today()), user: r.name, state: kind === 'INQ' ? 'Open' : 'Draft', lines: [], ref: '', approvedBy: '', note: '', _new: true};
+  return {id: '', kind, cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(today(), +D.rules.leadDays || 7)), po: '', pl: plForDch(dch), date: ds(today()), user: r.name, state: kind === 'INQ' ? 'Open' : 'Draft', lines: [], ref: '', approvedBy: '', note: '', _new: true, ...(kind === 'QUO' ? {validTo: ds(addDays(today(), 14))} : {})};
 }
 V.so = () => {
   let so = state.draft || D.sos.find(s => s.id === state.id);
@@ -1198,9 +1321,10 @@ V.so = () => {
     <div class="mut small">${K}${so.state === 'Cancelled' ? ' · cancelled' : ''}${so.state === 'Rejected' ? ' · rejected by supervisor, please revise' : ''}${so.ref ? ` · with reference to <a href="#" data-open="so" data-id="${esc(so.ref)}">${esc(KIND[kindOf(doc(so.ref))] + ' ' + so.ref)}</a>` : ''}</div>
     <div class="docno">${so._new ? 'New ' + K.toLowerCase() : esc(so.id)}</div>
     <div class="fields">
-      <div class="f"><label for="fc">Sold-to party</label>${edit ? `<select id="fc" data-k="cust">${opt(D.customers, so.cust, x => x.name)}</select>` : esc(c.name)}</div>
-      <div class="f"><label>Document date</label>${fmtD(so.date)}</div>
-      <div class="f"><label>Sales organization</label>${esc(so.sorg || '1000')} · ${esc(orgName('sorg', so.sorg || '1000'))}</div>
+      <div class="f"><label for="fc">Sold-to party</label>${edit ? `<input id="fc" list="custList" data-k="custName" value="${esc(state.custTyped || c.name)}" autocomplete="off" placeholder="Type a customer name"><datalist id="custList">${D.customers.map(x => `<option value="${esc(x.name)}">${esc(x.id + ' · ' + x.tipe)}</option>`).join('')}</datalist><a href="#" class="small" data-act="cust-new" data-name="${esc(state.custTyped || '')}">+ New customer</a>` : `${esc(c.name)}${c.addr ? `<span class="small mut">${esc(c.addr)}</span>` : ''}`}</div>
+      <div class="f"><label for="fdt">Document date</label>${edit ? `<input id="fdt" type="date" data-k="date" value="${esc(so.date)}">` : fmtD(so.date)}</div>
+      ${k === 'QUO' ? `<div class="f"><label for="fvt">Valid until</label>${edit ? `<input id="fvt" type="date" data-k="validTo" value="${esc(so.validTo || ds(addDays(so.date, 14)))}">` : fmtD(so.validTo || addDays(so.date, 14))}</div>` : ''}
+      <div class="f"><label for="fo">Sales organization</label>${sel('fo', 'sorg', D.org.sorg, x => x.id + ' · ' + x.name) || esc((so.sorg || '1000') + ' · ' + orgName('sorg', so.sorg || '1000'))}</div>
       <div class="f"><label for="fd">Distribution channel</label>${sel('fd', 'dch', D.org.dch, x => x.id + ' · ' + x.name.replace(/ \(.*\)| \/.*$/, '')) || esc((so.dch || custDch(so.cust)) + ' · ' + orgName('dch', so.dch || custDch(so.cust)))}</div>
       <div class="f"><label for="fv">Division</label>${sel('fv', 'div', D.org.div, x => x.id + ' · ' + x.name) || esc((so.div || '00') + ' · ' + orgName('div', so.div || '00'))}</div>
       <div class="f"><label for="fb">Sales office</label>${sel('fb', 'branch', D.branches, x => x.name) || esc(br(so.branch).name)}</div>
@@ -1208,11 +1332,11 @@ V.so = () => {
       <div class="f"><label for="fr">Requested delivery date</label>${edit ? `<input id="fr" type="date" data-k="reqDate" value="${esc(so.reqDate || '')}">` : so.reqDate ? fmtD(so.reqDate) : '–'}</div>
       ${isSO && ['Sales Order', 'Done'].includes(so.state) ? `<div class="f"><label>Confirmed delivery date</label><b>${fmtD(confDate(so))}</b></div>` : ''}
       <div class="f"><label for="fp">Customer PO no.</label>${edit ? `<input id="fp" data-k="po" value="${esc(so.po || '')}" placeholder="e.g. Group-01">` : esc(so.po || '–')}</div>
-      <div class="f"><label>Pricelist</label>${esc((D.pricelists.find(x => x.id === so.pl) || {}).name)}</div>
-      <div class="f"><label>Order type</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (in stock)'}</div>
-      <div class="f"><label>Sales</label>${esc(so.user)}</div>
-      <div class="f"><label>Credit limit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Cash'}</div>
-      <div class="f"><label>Payment terms</label>${c.termin ? c.termin + ' days' : 'Cash'}</div>
+      <div class="f"><label for="fpl">Pricelist</label>${sel('fpl', 'pl', D.pricelists, x => x.name) || esc((D.pricelists.find(x => x.id === so.pl) || {}).name)}</div>
+      <div class="f"><label title="Set automatically from the item lines">Order type</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (in stock)'}<span class="small mut">from the item lines</span></div>
+      <div class="f"><label for="fse">Sales employee</label>${edit ? `<select id="fse" data-k="user">${[...new Set([so.user, ...ROLES.filter(r => ['sales', 'sup'].includes(r.id)).map(r => r.name)])].map(n => `<option ${n === so.user ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : esc(so.user)}</div>
+      <div class="f"><label title="Maintained in the customer master">Credit limit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Cash'}<span class="small mut">from the customer master</span></div>
+      <div class="f"><label for="ftm">Payment terms</label>${edit ? `<input id="ftm" type="number" min="0" step="1" data-k="termin" value="${esc(soTerm(so))}" style="max-width:90px"><span class="small mut">days (0 = cash)</span>` : soTerm(so) ? soTerm(so) + ' days' : 'Cash'}</div>
       ${so.approvedBy ? `<div class="f"><label>Approved by</label>${esc(so.approvedBy)}</div>` : ''}
       ${pf.length ? `<div class="f"><label>Pro forma</label>${pf.map(x => `<a href="#" data-act="pf-print" data-id="${esc(x.id)}">${esc(x.id)}</a>`).join(', ')}</div>` : ''}
       <div class="f"><label for="fn">Notes</label>${edit ? `<input id="fn" data-k="note" value="${esc(so.note)}">` : esc(so.note || '–')}</div>
@@ -1663,6 +1787,7 @@ document.addEventListener('click', e => {
     return render();
   }
   if (a === 'flow') return modal(flowHTML(d.id), true);
+  if (['so-save', 'so-send', 'so-confirm', 'mk-quo', 'mk-so'].includes(a) && state.custTyped) return toast(`"${state.custTyped}" is not a customer yet: add it with "+ New customer" or pick an existing one`, true);
   if (a === 'so-save') { persistDraft(so); log(so.id, 'Saved'); toast('Saved'); return render(); }
   if (a === 'so-send') { so.state = 'Quotation Sent'; log(so.id, `Quotation sent to ${cust(so.cust).name}`); toast('Quotation marked as sent'); return render(); }
   if (a === 'mk-quo') { const n = copyDoc(so, 'QUO'); so.state = 'Quoted'; toast(`Quotation ${n.id} created from ${so.id}`); return go('so', n.id); }
@@ -1804,8 +1929,17 @@ document.addEventListener('click', e => {
     s.counted = +$('#cc').value || 0; s.closed = Date.now(); s.state = 'Closed'; log(s.id, `Session closed; cash difference ${rp(s.counted - s.start - s.cash)}`);
     state.pos = null; closeModal(); toast('Cashier session closed'); return go('sessions');
   }
-  if (a === 'cust-new') return modal(`<h3>New customer</h3><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Name</label><input id="cn"></div><div class="f"><label for="ct">Type</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="cp">Phone</label><input id="cp"></div><div class="f"><label for="cl">Credit limit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Payment terms (days)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
-  if (a === 'cust-ok') { const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true); D.customers.push({id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, dch: $('#ct').value === 'Reseller' ? '20' : '10', phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch}); closeModal(); toast('Customer saved'); return render(); }
+  if (a === 'cust-new') return modal(`<h3>New customer</h3>${state.view === 'so' ? '<p class="small mut">The new customer becomes the sold-to party of this document.</p>' : ''}<div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="cn">Name</label><input id="cn" value="${esc(d.name || '')}"></div><div class="f"><label for="ct">Type</label><select id="ct"><option>Retail</option><option>Reseller</option></select></div><div class="f"><label for="ca">Address</label><input id="ca" placeholder="Street, city"></div><div class="f"><label for="cp">Phone</label><input id="cp"></div><div class="f"><label for="cl">Credit limit</label><input id="cl" type="number" value="0"></div><div class="f"><label for="cm">Payment terms (days)</label><input id="cm" type="number" value="0"></div></div><div class="acts"><button class="btn g" data-act="cust-ok">Save</button><button class="btn" data-close="1">Cancel</button></div>`);
+  if (a === 'cust-ok') {
+    const n = $('#cn').value.trim(); if (!n) return toast('Name is required', true);
+    if (D.customers.some(x => x.name.toLowerCase() === n.toLowerCase())) return toast(`${n} already exists`, true);
+    const c = {id: 'C' + pad(D.customers.length + 1, 3), name: n, tipe: $('#ct').value, dch: $('#ct').value === 'Reseller' ? '20' : '10', addr: $('#ca').value.trim(), phone: $('#cp').value || '-', limit: +$('#cl').value || 0, termin: +$('#cm').value || 0, branch: role().branch};
+    D.customers.push(c); closeModal(); state.custTyped = '';
+    const so2 = state.view === 'so' ? curSO() : null;
+    if (so2 && (so2._new || ['Open', 'Draft', 'Quotation Sent', 'Rejected'].includes(so2.state))) { so2.cust = c.id; so2.dch = c.dch; so2.pl = plForDch(c.dch); delete so2.termin; toast(`${c.name} added and set as sold-to party`); }
+    else toast('Customer saved');
+    return render();
+  }
   if (a === 'rules-save') { D.rules.maxNoApproval = +$('#r1').value || 0; D.rules.maxDisc = +$('#r2').value || 0; D.rules.ppn = Math.max(0, +$('#r3').value || 0); D.rules.leadDays = Math.max(0, Math.round(+$('#r4').value || 0)); D.rules.creditBlock = $('#r5').checked; D.rules.autoDlv = $('#r6').checked; toast('Sales rules saved'); return render(); }
   if (a === 'preq-new') {
     if (!['ppic', 'pur'].includes(state.role)) return toast('Only Production Planning or Purchasing can raise purchase requests', true);
@@ -1855,15 +1989,26 @@ document.addEventListener('change', e => {
     else l[k] = +t.value || 0;
     return render();
   }
+  if (t.dataset.k === 'custName') return pickCustomer(so, t.value, true);
   if (t.dataset.k) {
-    const k = t.dataset.k; so[k] = t.value;
-    if (k === 'cust') { so.dch = custDch(t.value); so.pl = plForDch(so.dch); }
+    const k = t.dataset.k; so[k] = k === 'termin' ? Math.max(0, Math.round(+t.value || 0)) : t.value;
+    if (k === 'cust') { so.dch = custDch(t.value); so.pl = plForDch(so.dch); delete so.termin; }
     if (k === 'dch') so.pl = plForDch(t.value);
     if (k === 'branch') so.shipPt = shipFor(t.value);
     if (!['note', 'po'].includes(k)) render();
   }
 });
 
+// sold-to party combobox: pick an existing customer by name, or offer to create the typed one
+function pickCustomer(so, val, final) {
+  const v = val.trim(), c = D.customers.find(x => x.name.toLowerCase() === v.toLowerCase() || x.id.toLowerCase() === v.toLowerCase());
+  if (c) { state.custTyped = ''; if (c.id !== so.cust) { so.cust = c.id; so.dch = custDch(c.id); so.pl = plForDch(so.dch); delete so.termin; } return render(); }
+  if (!final) return;
+  // no re-render here, so a click on "+ New customer" right after typing is not lost
+  state.custTyped = v; const lnk = document.querySelector('#app [data-act="cust-new"]'); if (lnk) lnk.dataset.name = v;
+  if (v) toast(`"${v}" is not a customer yet: click "+ New customer" to add it`);
+}
+document.addEventListener('input', e => { if (e.target.id === 'fc' && state.view === 'so') { const so = curSO(); if (so && D.customers.some(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase())) pickCustomer(so, e.target.value, false); return; } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { state.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
 document.addEventListener('submit', e => {
   e.preventDefault(); if (e.target.id === 'loginF') return;
@@ -1872,6 +2017,11 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'trF') { state.q = $('#trq').value.trim(); render(); }
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+// chart tooltips: hover or keyboard focus on any [data-tip] mark
+const tipShow = (el, x, y) => { const t = $('#tip'); t.innerHTML = el.dataset.tip; t.style.display = 'block'; const r = t.getBoundingClientRect(); t.style.left = Math.min(innerWidth - r.width - 8, x + 14) + 'px'; t.style.top = Math.max(8, y - r.height - 10) + 'px'; };
+document.addEventListener('mousemove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipShow(el, e.clientX, e.clientY); else $('#tip').style.display = 'none'; });
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); tipShow(el, r.left + r.width / 2, r.top); } });
+document.addEventListener('focusout', () => { $('#tip').style.display = 'none'; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 $('#reset').addEventListener('click', () => { D = seed(); seedHistory(); seedPurchasing(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
 
@@ -1894,6 +2044,8 @@ $('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(S
 D = load();
 if (!D || !D.serials) { D = seed(); seedHistory(); }
 if (!D.suppliers) seedPurchasing();
+// fill letterhead and customer addresses into data saved before they existed
+D.org.cc = {...COMPANY, ...D.org.cc}; D.customers.forEach(c => { if (c.addr == null) c.addr = CUST_ADDR[c.id] || ''; });
 const h = location.hash.slice(1);
 if (h) { const base = h.split('-')[0]; if (VIEWS_OK.has(h)) state.view = h; else if (['so', 'do', 'inv'].includes(base)) { const id = h.slice(base.length + 1); const coll = base === 'so' ? D.sos : base === 'do' ? D.dos : D.invoices; const f = coll.find(x => x.id.replace(/[^A-Za-z0-9]/g, '-') === id); if (f) { state.view = base; state.id = f.id; } } }
 let saved = null; try { saved = sessionStorage.getItem(SKEY) || localStorage.getItem(SKEY); } catch (e) {}
