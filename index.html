@@ -336,6 +336,15 @@ tr.click:hover td{background:var(--goldsoft)}
 .docno{font-size:32px;font-weight:800}
 .f{border-bottom-style:solid;border-bottom-color:color-mix(in srgb,var(--line) 60%,transparent)}
 .f label{color:var(--mut);font-weight:600}
+/* uniform form rows: one font size, one control height, label column wide enough */
+.f{grid-template-columns:180px minmax(0,1fr);min-height:48px;font-size:14px;line-height:1.35}
+.f>label{font-size:14px;line-height:1.3}
+.f>label:only-child{grid-column:1/-1}
+.f>.v{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;overflow-wrap:anywhere}
+.f>.v>input,.f>.v>select{flex:1 1 100%}
+.f input,.f select,td input,td select,.inp{font-size:14px;height:36px;padding:0 10px;line-height:normal}
+.f>.v .small{font-size:12.5px}
+@media(max-width:600px){.f{grid-template-columns:1fr;gap:4px}.f input,.f select,td input,td select,.inp{font-size:16px;height:42px}}
 .tl li.d::before{background:var(--gold);box-shadow:0 0 0 3px var(--goldsoft)}
 .tot .big{font-weight:800;color:var(--ink)}
 
@@ -1192,10 +1201,10 @@ V.so = () => {
       <div class="f"><label for="fc">Sold-to party</label>${edit ? `<select id="fc" data-k="cust">${opt(D.customers, so.cust, x => x.name)}</select>` : esc(c.name)}</div>
       <div class="f"><label>Document date</label>${fmtD(so.date)}</div>
       <div class="f"><label>Sales organization</label>${esc(so.sorg || '1000')} · ${esc(orgName('sorg', so.sorg || '1000'))}</div>
-      <div class="f"><label for="fd">Distribution channel</label>${sel('fd', 'dch', D.org.dch, x => x.id + ' · ' + x.name) || esc((so.dch || custDch(so.cust)) + ' · ' + orgName('dch', so.dch || custDch(so.cust)))}</div>
+      <div class="f"><label for="fd">Distribution channel</label>${sel('fd', 'dch', D.org.dch, x => x.id + ' · ' + x.name.replace(/ \(.*\)| \/.*$/, '')) || esc((so.dch || custDch(so.cust)) + ' · ' + orgName('dch', so.dch || custDch(so.cust)))}</div>
       <div class="f"><label for="fv">Division</label>${sel('fv', 'div', D.org.div, x => x.id + ' · ' + x.name) || esc((so.div || '00') + ' · ' + orgName('div', so.div || '00'))}</div>
       <div class="f"><label for="fb">Sales office</label>${sel('fb', 'branch', D.branches, x => x.name) || esc(br(so.branch).name)}</div>
-      <div class="f"><label for="fs">Shipping point</label>${sel('fs', 'shipPt', D.shipPts, x => x.id + ' · ' + x.name) || esc(so.shipPt + ' · ' + shp(so.shipPt).name)}</div>
+      <div class="f"><label for="fs">Shipping point</label>${sel('fs', 'shipPt', D.shipPts, x => x.id + ' · ' + x.name.replace(/^Shipping Point /, '')) || esc(so.shipPt + ' · ' + shp(so.shipPt).name)}</div>
       <div class="f"><label for="fr">Requested delivery date</label>${edit ? `<input id="fr" type="date" data-k="reqDate" value="${esc(so.reqDate || '')}">` : so.reqDate ? fmtD(so.reqDate) : '–'}</div>
       ${isSO && ['Sales Order', 'Done'].includes(so.state) ? `<div class="f"><label>Confirmed delivery date</label><b>${fmtD(confDate(so))}</b></div>` : ''}
       <div class="f"><label for="fp">Customer PO no.</label>${edit ? `<input id="fp" data-k="po" value="${esc(so.po || '')}" placeholder="e.g. Group-01">` : esc(so.po || '–')}</div>
@@ -1556,12 +1565,21 @@ function flowHTML(id) {
 function render() {
   if (!VIEWS_OK.has(state.view) || !can(state.view)) { state.view = HOME[state.role] || 'dashboard'; state.id = null; try { history.replaceState(null, '', '#' + state.view); } catch (e) {} }
   renderNav();
-  $('#app').innerHTML = (V[state.view] || V.dashboard)();
+  $('#app').innerHTML = (V[state.view] || V.dashboard)(); tidyFields($('#app'));
   const g = $('#soGrid'); if (g && innerWidth < 900) g.style.gridTemplateColumns = '1fr';
   save();
 }
 
-function modal(html, wide) { $('#mbox').innerHTML = html; $('#mbox').classList.toggle('wide', !!wide); $('#modal').classList.add('on'); const f = $('#mbox input,#mbox select'); if (f) f.focus(); }
+// put everything after a form-row label into one value cell, so mixed text and small notes stay together
+function tidyFields(root) {
+  root.querySelectorAll('.f').forEach(f => {
+    if (f.querySelector(':scope > .v')) return;
+    const rest = [...f.childNodes].filter(n => !(n.nodeType === 1 && n.tagName === 'LABEL'));
+    if (!rest.some(n => n.nodeType === 1 || n.textContent.trim())) return;
+    const v = document.createElement('div'); v.className = 'v'; rest.forEach(n => v.appendChild(n)); f.appendChild(v);
+  });
+}
+function modal(html, wide) { $('#mbox').innerHTML = html; tidyFields($('#mbox')); $('#mbox').classList.toggle('wide', !!wide); $('#modal').classList.add('on'); const f = $('#mbox input,#mbox select'); if (f) f.focus(); }
 function closeModal() { $('#modal').classList.remove('on'); }
 
 function curSO() { return state.draft || D.sos.find(s => s.id === state.id); }
