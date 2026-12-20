@@ -62,7 +62,7 @@ V.dashboard = () => {
   const openInv = D.invoices.filter(i => live(i) && bal(i) > 1);
   const ar = openInv.reduce((a, i) => a + bal(i), 0);
   const waiting = D.sos.filter(s => s.state === 'Pending Approval').length;
-  const mtoAct = D.prs.filter(p => !['Production Done', 'Cancelled'].includes(p.state)).length;
+  const lowStk = D.items.filter(it => belowMin(it.id)).length;
   const doOpen = D.dos.filter(d => d.state !== 'Goods Issued').length;
   const toBill = D.dos.filter(d => d.type === 'Standard' && d.state === 'Goods Issued' && !d.inv).length;
   const toShip = D.sos.filter(s => kindOf(s) === 'SO' && s.state === 'Sales Order').reduce((a, s) => a + openLines(s).length, 0);
@@ -77,7 +77,7 @@ V.dashboard = () => {
     <div class="card kpi hi"><div class="mut small">Net sales this month (excl. PPN)</div><div class="n">${rp(sMonth)}</div><div class="small">Today ${rp(sToday)}</div></div>
     <div class="card kpi"><div class="mut small">Outstanding receivables (AR)</div><div class="n">${rp(ar)}</div><div class="small mut">${openInv.length} open invoice(s)</div></div>
     <div class="card kpi" ${can('approvals') ? 'style="cursor:pointer" data-go="approvals"' : ''}><div class="mut small">SOs pending approval / credit block</div><div class="n">${waiting}</div><div class="small mut">${can('approvals') ? 'Click to review' : 'Awaiting supervisor'}</div></div>
-    <div class="card kpi"><div class="mut small">Order-to-cash worklist</div><div class="n">${toShip} · ${doOpen} · ${toBill}</div><div class="small mut">to deliver · DOs open · to bill · ${mtoAct} MTO</div></div>
+    <div class="card kpi"><div class="mut small">Order-to-cash worklist</div><div class="n">${toShip} · ${doOpen} · ${toBill}</div><div class="small mut">to deliver · DOs open · to bill · ${lowStk} below min stock</div></div>
   </div>
   <div class="grid g21" style="margin-top:14px">${salesChart()}${pipelineChart()}</div>
   <div class="grid g2" style="margin-top:14px">
@@ -91,13 +91,13 @@ V.dashboard = () => {
 };
 
 function soFlags(so) {
-  const dos = D.dos.filter(d => (d.sos || [d.so]).includes(so.id)), invs = D.invoices.filter(i => live(i) && (i.sos || [i.so]).includes(so.id)), prs = D.prs.filter(p => p.so === so.id);
+  const dos = D.dos.filter(d => (d.sos || [d.so]).includes(so.id)), invs = D.invoices.filter(i => live(i) && (i.sos || [i.so]).includes(so.id));
   const L = so.lines, isSO = kindOf(so) === 'SO' && ['Sales Order', 'Done'].includes(so.state);
   const giN = L.filter(l => l.do && (dlv(l.do) || {}).state === 'Goods Issued').length;
-  const del = !isSO || !L.length ? '–' : giN === L.length ? 'Delivered' : giN || L.some(l => l.do) ? 'Partially delivered' : L.every(l => l.mto) ? 'Awaiting production' : 'Not delivered';
+  const del = !isSO || !L.length ? '–' : giN === L.length ? 'Delivered' : giN || L.some(l => l.do) ? 'Partially delivered' : 'Not delivered';
   const billN = L.filter(l => l.inv).length;
   const inv = !invs.length ? '–' : billN < L.length ? 'Partially billed' : invs.every(i => i.state === 'Paid') ? 'Paid' : 'Unpaid';
-  return {dos, invs, prs, del, inv};
+  return {dos, invs, del, inv};
 }
 const soRow = so => { const f = soFlags(so); return `<tr class="click" data-open="so" data-id="${esc(so.id)}"><td><b>${esc(so.id)}</b>${so.ref ? `<div class="avail">ref. ${esc(so.ref)}</div>` : ''}</td><td>${fmtD(so.date)}</td><td>${esc(cust(so.cust).name)}</td><td>${esc(br(so.branch).name)}</td><td class="r">${rp(soGross(so))}</td><td>${tagState(so.state)}</td><td class="small">${f.del === '–' ? '–' : tagState(f.del)}</td><td>${f.inv === '–' ? '–' : tagState(f.inv)}</td></tr>`; };
 
@@ -158,13 +158,11 @@ V.so = () => {
   if (k === 'QUO') tl.push(['Quotation created', live2], ['Quotation sent', so.state !== 'Draft' && live2], ['Sales order created', so.state === 'Ordered']);
   if (isSO) {
     tl.push(['Order confirmed (availability, credit, stock reserved)', ['Sales Order', 'Done'].includes(so.state)]);
-    if (f.prs.length) tl.push(['MTO production done (' + f.prs.map(x => x.spk || x.id).join(', ') + ')', f.prs.every(x => x.state === 'Production Done')]);
     tl.push(['Outbound delivery created', so.lines.length > 0 && so.lines.every(l => l.do)], ['Picking & goods issue posted', f.del === 'Delivered'], ['Billing document created', so.lines.length > 0 && so.lines.every(l => l.inv)], ['Paid', f.inv === 'Paid']);
   }
   const logs = D.logs.filter(l => l.doc === so.id).reverse();
   const smart = !isSO || !live2 ? '' : `<div class="smart">
     <button data-go="deliveries" data-q="${esc(so.id)}"><b>${f.dos.length}</b>Delivery</button>
-    <button data-go="mto" data-q="${esc(so.id)}"><b>${f.prs.length}</b>MTO Production</button>
     <button data-go="invoices" data-q="${esc(so.id)}"><b>${f.invs.length}</b>Invoice</button></div>`;
   const opt = (arr, v, lab) => arr.map(x => `<option value="${esc(x.id)}" ${x.id === v ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
   const sel = (id, key, arr, lab) => edit ? `<select id="${id}" data-k="${key}">${opt(arr, so[key], lab)}</select>` : '';
@@ -173,14 +171,14 @@ V.so = () => {
     if (!edit) {
       const s = l.serial ? ser(l.serial) : null, d = l.do ? dlv(l.do) : null;
       const st = !isSO ? '' : `<div class="avail">${d ? `<a href="#" data-open="do" data-id="${esc(d.id)}">${esc(d.id)}</a> · ${esc(d.state)}` : 'Not delivered'}${l.inv ? ` · <a href="#" data-open="inv" data-id="${esc(l.inv)}">${esc(l.inv)}</a>` : ''}</div>`;
-      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${(i + 1) * 10} · ${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.mto ? '<span class="tag w">MTO – new production</span>' : `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>`}${st}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(linePpg(l, so.pl))}</td><td class="r">${rp(lineFee(l))}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
+      return `<tr><td><b>${esc(it.name)}</b><div class="avail">${(i + 1) * 10} · ${esc(it.id)} · ${esc(it.kadar)}</div></td><td>${l.serial ? `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a><div class="avail">${esc(s ? 'SPK ' + s.spk : '')}</div>` : '<span class="tag b">Out of stock</span>'}${st}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(linePpg(l, so.pl))}</td><td class="r">${rp(lineFee(l))}</td><td class="r">${+l.disc || 0}%</td><td class="r"><b>${rp(lc.sub)}</b></td><td></td></tr>`;
     }
     const avail = D.serials.filter(s => s.item === l.item && (s.status === 'Available' || (s.ref === so.id && so.id)) && [...SALE_LOCS, 'PRD'].includes(s.loc));
     const am = availBy(l.item);
     const availTxt = Object.entries(am).map(([x, n]) => `${loc(x).name}: ${n}`).join(' · ') || 'Out of stock at all locations';
     return `<tr><td><select data-li="${i}" data-k="item" aria-label="Product">${opt(D.items, l.item, x => x.name + ' (' + x.kadar + ')')}</select><div class="avail">Availability check: ${esc(availTxt)}</div></td>
-      <td><select data-li="${i}" data-k="serial" aria-label="Serial"><option value="__mto" ${l.mto ? 'selected' : ''}>MTO – create new production</option>${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
-      <td class="r"><input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:86px;text-align:right" aria-label="Weight in grams">${l.mto ? '<div class="avail">estimate</div>' : l.serial && +ser(l.serial).berat !== +l.berat ? `<div class="avail">serial ${gr(ser(l.serial).berat)}</div>` : ''}</td>
+      <td><select data-li="${i}" data-k="serial" aria-label="Serial">${l.serial ? '' : '<option value="" selected disabled>Out of stock</option>'}${avail.map(s => `<option value="${esc(s.id)}" ${s.id === l.serial ? 'selected' : ''}>${esc(s.id)} · ${gr(s.berat)} · ${esc(loc(s.loc).name)}</option>`).join('')}</select></td>
+      <td class="r"><input type="number" step="0.01" min="0" data-li="${i}" data-k="berat" value="${esc(l.berat)}" style="width:86px;text-align:right" aria-label="Weight in grams">${l.serial && +ser(l.serial).berat !== +l.berat ? `<div class="avail">serial ${gr(ser(l.serial).berat)}</div>` : ''}</td>
       <td class="r"><input type="number" step="1000" min="0" data-li="${i}" data-k="ppg" value="${esc(Math.round(linePpg(l, so.pl)))}" style="width:118px;text-align:right" aria-label="Price per gram">${ovr(l.ppg) && +l.ppg !== pricePerGram(so.pl, it.kadar) ? `<div class="avail">list ${rp(pricePerGram(so.pl, it.kadar))} · <a href="#" data-act="ln-reset" data-li="${i}" data-k="ppg">reset</a></div>` : ''}</td>
       <td class="r"><input type="number" step="1000" min="0" data-li="${i}" data-k="ongkos" value="${esc(lineFee(l))}" style="width:104px;text-align:right" aria-label="Making fee">${ovr(l.ongkos) && +l.ongkos !== +it.ongkos ? `<div class="avail">list ${rp(it.ongkos)} · <a href="#" data-act="ln-reset" data-li="${i}" data-k="ongkos">reset</a></div>` : ''}</td>
       <td class="r"><input type="number" min="0" max="100" step="0.5" data-li="${i}" data-k="disc" value="${esc(l.disc || 0)}" style="width:64px" aria-label="Discount"></td>
@@ -207,7 +205,7 @@ V.so = () => {
       ${isSO && ['Sales Order', 'Done'].includes(so.state) ? `<div class="f"><label>Confirmed delivery date</label><b>${fmtD(confDate(so))}</b></div>` : ''}
       <div class="f"><label for="fp">Customer PO no.</label>${edit ? `<input id="fp" data-k="po" value="${esc(so.po || '')}" placeholder="e.g. Group-01">` : esc(so.po || '–')}</div>
       <div class="f"><label for="fpl">Pricelist</label>${sel('fpl', 'pl', D.pricelists, x => x.name) || esc((D.pricelists.find(x => x.id === so.pl) || {}).name)}</div>
-      <div class="f"><label title="Set automatically from the item lines">Order type</label>${so.lines.some(l => l.mto) ? (so.lines.every(l => l.mto) ? 'MTO' : 'MTS + MTO') : 'MTS (in stock)'}<span class="small mut">from the item lines</span></div>
+      <div class="f"><label title="All products are sold from stock">Order type</label>MTS (make to stock)<span class="small mut">sold from FG stock</span></div>
       <div class="f"><label for="fse">Sales employee</label>${edit ? `<select id="fse" data-k="user">${[...new Set([so.user, ...ROLES.filter(r => ['sales', 'sup'].includes(r.id)).map(r => r.name)])].map(n => `<option ${n === so.user ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : esc(so.user)}</div>
       <div class="f"><label title="Maintained in the customer master">Credit limit</label>${c.limit ? rp(c.limit) + ` <span class="small mut">(AR ${rp(arOpen(so.cust))})</span>` : 'Cash'}<span class="small mut">from the customer master</span></div>
       <div class="f"><label for="ftm">Payment terms</label>${edit ? `<input id="ftm" type="number" min="0" step="1" data-k="termin" value="${esc(soTerm(so))}" style="max-width:90px"><span class="small mut">days (0 = cash)</span>` : soTerm(so) ? soTerm(so) + ' days' : 'Cash'}</div>

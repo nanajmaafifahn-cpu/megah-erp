@@ -85,14 +85,14 @@ document.addEventListener('click', e => {
   if (a === 'ocr-apply') {
     const p = parseOrder($('#ocrT').value); if (!p.lines.length && !p.cust) return toast('Nothing recognised: correct the text first', true);
     if (p.cust) { so.cust = p.cust.id; so.dch = custDch(so.cust); so.pl = plForDch(so.dch); }
-    let n = 0, mto = 0;
+    let n = 0, out = 0;
     p.lines.forEach(l => {
       if (l.serial) { const s = ser(l.serial); if (s.status === 'Available' && !so.lines.some(x => x.serial === s.id)) { so.lines.push({item: s.item, serial: s.id, berat: s.berat, qty: 1, disc: 0}); n++; } else toast(`${s.id} is not available (${s.status})`, true); return; }
-      for (let k = 0; k < l.qty; k++) { if (addLine(so, l.item, l.disc)) mto++; n++; }
+      for (let k = 0; k < l.qty; k++) { if (addLine(so, l.item, l.disc)) n++; else out++; }
     });
     persistDraft(so); log(so.id, `Order photo scanned with OCR: ${n} line(s) added${p.cust ? ', customer ' + cust(so.cust).name : ''}`);
     if (state.ocr) addAttachment(so.id, 'Customer PO / order', state.ocr.name, state.ocr.up); state.ocr = null;
-    closeModal(); toast(`${n} line(s) added from the photo${mto ? `, ${mto} as MTO (out of stock)` : ''}`); return render();
+    closeModal(); toast(`${n} line(s) added from the photo${out ? `, ${out} skipped (out of stock)` : ''}`); return render();
   }
   if (a === 'ln-reset') { delete so.lines[+d.li][d.k]; return render(); }
   if (a === 'so-del') {
@@ -104,8 +104,8 @@ document.addEventListener('click', e => {
   }
   if (a === 'add-line') {
     const it = $('#addItem').value; if (!it) return toast('Choose a product to add first', true); const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
-    so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc: 0} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc: 0, mto: true});
-    if (!s) toast('Out of stock: line automatically marked as MTO (new production)');
+    if (!s) return toast(`${item(it).name} is out of stock: only FG in stock can be sold (make to stock)`, true);
+    so.lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: 0});
     return render();
   }
   if (a === 'flow') return modal(flowHTML(d.id), true);
@@ -120,7 +120,6 @@ document.addEventListener('click', e => {
   if (a === 'so-cancel') {
     if (!confirm(`Cancel ${so.id}?`)) return;
     so.lines.forEach(l => { const s = l.serial && ser(l.serial); if (s && s.status === 'Reserved' && s.ref === so.id) { s.status = 'Available'; s.ref = ''; } });
-    D.prs.filter(p => p.so === so.id && p.state === 'Requested').forEach(p => { p.state = 'Cancelled'; log(p.id, `Cancelled with ${so.id}`); });
     so.state = 'Cancelled'; log(so.id, 'Cancelled; reservations released'); return render();
   }
   if (a === 'so-done') { so.state = 'Done'; log(so.id, 'Order completed: delivered, billed and paid'); return render(); }
@@ -210,19 +209,12 @@ document.addEventListener('click', e => {
     const dm = debitMemo(D.invoices.find(x => x.id === state.id), amt, $('#dmd').value.trim() || 'Additional charge'); closeModal(); toast(`${dm.id} posted`); return go('inv', dm.id);
   }
   if (a === 'inv-cancel') { const i = D.invoices.find(x => x.id === state.id); if (!confirm(`Cancel ${i.id}? Its accounting document is reversed and the deliveries go back to the billing due list.`)) return; cancelInvoice(i); toast(`${i.id} cancelled by ${i.cancelDoc}`); return render(); }
-  if ((a === 'mto-start' || a === 'mto-done') && state.role !== 'ppic') return toast('Only Production Planning can process production requests', true);
-  if (a === 'mto-start') { const p = D.prs.find(x => x.id === d.id); p.state = 'In Production'; p.spk = `SPK-${String(new Date().getFullYear()).slice(2)}${pad(new Date().getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`; D.spks.push({id: p.spk, item: p.item, qty: 1, status: 'In Progress', created: ds(today())}); log(p.id, `SPK ${p.spk} issued by PPIC`); log(p.so, `MTO production running under ${p.spk}`); toast(`${p.spk} issued`); return render(); }
-  if (a === 'mto-done') {
-    const p = D.prs.find(x => x.id === d.id), it = item(p.item); p.state = 'Production Done';
-    const sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Done';
-    const sid = `${it.id.replace('FG-', '')}-${pad(D.serials.length + 1)}`, w = +(p.berat * 1.02).toFixed(2);
-    D.serials.push({id: sid, item: it.id, kadar: it.kadar, berat: w, spk: p.spk, loc: 'WFG', status: 'Reserved', ref: p.so}); p.serial = sid;
-    const so2 = doc(p.so); const li = so2.lines.findIndex(l => l.mto && l.item === p.item && !l.serial), ln = so2.lines[li];
-    if (ln) { ln.serial = sid; ln.berat = w; ln.mto = false; ln.wasMto = true; }
-    log(p.id, `FG ${sid} (${gr(w)}) received from QC, linked to ${p.spk}`, [sid]); log(p.so, `MTO FG ${sid} ready; reserved for this order and due for delivery`, [sid]);
-    if (ln && D.rules.autoDlv) createDelivery({type: 'Standard', cust: so2.cust, shipPt: so2.shipPt, refs: [{so: so2, i: li}]}, true);
-    toast(`FG ${sid} received; ${D.rules.autoDlv ? 'delivery created' : 'the line is now in the delivery due list'}`); return render();
-  }
+  if (a.startsWith('prod-') && state.role !== 'ppic') return toast('Only Production Planning can plan production', true);
+  if (a === 'prod-new') { const p = createProdReq(d.it, $('#pq' + d.k).value, 'Manual (PPIC)'); toast(`${p.id} created: ${p.qty} × ${item(p.item).name}`); return render(); }
+  if (a === 'prod-plan') { const ps = D.items.map(it => reorderCheck(it.id)).filter(Boolean); toast(ps.length ? `${ps.length} production request(s) created` : 'All products are at or above minimum (or already planned)'); return render(); }
+  if (a === 'prod-start') { const p = D.prs.find(x => x.id === d.id); startProduction(p); toast(`${p.spk} issued`); return render(); }
+  if (a === 'prod-cancel') { const p = D.prs.find(x => x.id === d.id); p.state = 'Cancelled'; log(p.id, 'Cancelled by PPIC'); toast(`${p.id} cancelled`); return render(); }
+  if (a === 'prod-done') { const p = D.prs.find(x => x.id === d.id); finishProduction(p); toast(`${p.qty} FG of ${item(p.item).name} received into the warehouse: now available for sale`); return render(); }
   if (a === 'inv-pay') {
     if (state.role !== 'fin') return toast('Only Finance can record payments', true);
     const i = D.invoices.find(x => x.id === state.id);
@@ -336,8 +328,8 @@ document.addEventListener('change', e => {
   if (!so) return;
   if (t.dataset.li != null) {
     const l = so.lines[+t.dataset.li], k = t.dataset.k;
-    if (k === 'item') { delete l.ppg; delete l.ongkos; l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Available' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; l.mto = false; } else { l.serial = ''; l.mto = true; l.berat = item(t.value).bw; } }
-    else if (k === 'serial') { if (t.value === '__mto') { l.serial = ''; l.mto = true; l.berat = item(l.item).bw; } else { l.serial = t.value; l.berat = ser(t.value).berat; l.mto = false; } }
+    if (k === 'item') { delete l.ppg; delete l.ongkos; l.item = t.value; const s = D.serials.find(x => x.item === t.value && x.status === 'Available' && !so.lines.some(y => y.serial === x.id) && x.loc !== 'PRD'); if (s) { l.serial = s.id; l.berat = s.berat; } else { l.serial = ''; l.berat = item(t.value).bw; toast(`${item(t.value).name} is out of stock`, true); } }
+    else if (k === 'serial') { l.serial = t.value; l.berat = ser(t.value).berat; }
     else l[k] = Math.max(0, +t.value || 0);
     return render();
   }
@@ -376,7 +368,7 @@ document.addEventListener('mousemove', e => { const el = e.target.closest && e.t
 document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); tipShow(el, r.left + r.width / 2, r.top); } });
 document.addEventListener('focusout', () => { $('#tip').style.display = 'none'; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('#reset').addEventListener('click', () => { D = seed(); seedHistory(); seedPurchasing(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('Sample data restored'); go('dashboard'); });
+$('#reset').addEventListener('click', () => { if (!confirm('Clear all transactions and start fresh? Master data and opening stock are kept.')) return; D = seed(); seedPurchasing(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('All transactions cleared: starting fresh'); go('dashboard'); });
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
@@ -395,7 +387,7 @@ $('#loginF').addEventListener('submit', e => {
 });
 $('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
 D = load();
-if (!D || !D.serials) { D = seed(); seedHistory(); }
+if (!D || !D.serials) { D = seed(); seedPurchasing(); }
 if (!D.suppliers) seedPurchasing();
 // fill letterhead and customer addresses into data saved before they existed
 D.org.cc = {...COMPANY, ...D.org.cc}; D.org.dch.forEach(d => { if (!d.pl) d.pl = d.id === '20' ? 'RES' : 'RET'; }); D.customers.forEach(c => { if (c.addr == null) c.addr = CUST_ADDR[c.id] || ''; });

@@ -1,5 +1,5 @@
 /* ================= SOM: attachments, OCR, print, Excel ================= */
-const FKEY = 'megah-erp-som-files';
+const FKEY = 'megah-erp-som-files-v4';
 let FILES = []; try { FILES = JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { FILES = []; }
 function saveFiles() { try { localStorage.setItem(FKEY, JSON.stringify(FILES)); return true; } catch (e) { toast('Browser storage is full: delete some attachments first', true); return false; } }
 const ATT_TYPES = ['Customer PO / order', 'Signed quotation', 'Down payment receipt', 'Transfer / EDC proof', 'Customer ID (KTP / NPWP)', 'Other'];
@@ -117,8 +117,8 @@ function ocrReview(text) {
 }
 function addLine(so, it, disc = 0) {
   const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
-  so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc, mto: true});
-  return !s;
+  if (s) so.lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc});
+  return !!s;
 }
 
 /* print-ready documents (quotation / SO and POS receipt) */
@@ -167,13 +167,13 @@ function soDocHTML(so) {
   const c = cust(so.cust), k = kindOf(so), pl = D.pricelists.find(p => p.id === so.pl) || {};
   const net = Math.round(soTotal(so)), tax = taxOf(net), base = Math.round(soBase(so)), total = net + tax, term = soTerm(so);
   const T = {INQ: ['INQUIRY', 'Permintaan Penawaran'], QUO: ['QUOTATION', 'Penawaran Harga'], SO: ['SALES ORDER', 'Konfirmasi Pesanan']}[k];
-  const valid = so.validTo || ds(addDays(so.date, 14)), mto = so.lines.some(l => l.mto);
+  const valid = so.validTo || ds(addDays(so.date, 14));
   const kv = rows => `<table class="kv">${rows.filter(Boolean).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
   const intro = {INQ: `We have recorded your inquiry for the items below. A quotation will follow.`, QUO: `Dear Sir / Madam,<br>Thank you for your interest in our products. We are pleased to offer the following items:`, SO: `Dear Sir / Madam,<br>Thank you for your order. We confirm the following items:`}[k];
   const terms = [
     k === 'QUO' ? `Prices follow the gold price per gram on the quotation date and are valid until <b>${fmtD(valid)}</b>. After that date, prices follow the gold rate on the confirmation date.` : `Prices follow the gold price per gram on the order date.`,
-    `Weights are the actual weights of the FG serials listed.${mto ? ' For made-to-order (MTO) items the weight is an estimate; the final price follows the actual weight.' : ''}`,
-    mto ? 'Made-to-order items take about 21 days of production after the order is confirmed.' : `Goods are available from stock and can be delivered from ${fmtD(so.reqDate || so.date)}.`,
+    'Weights are the actual weights of the FG serials listed.',
+    `Goods are available from stock and can be delivered from ${fmtD(so.reqDate || so.date)}.`,
     `Payment: ${term ? `${term} days after the invoice date, by transfer to the company account stated on the invoice` : 'cash or transfer, before or on delivery'}. Totals include PPN ${esc(D.rules.ppn)}%.`,
     'Goods remain the property of ' + esc(D.org.cc.name) + ' until paid in full.',
     k === 'QUO' ? 'To accept this offer, sign and stamp this quotation and return it to us, or send your purchase order quoting the number above.' : 'Please check this confirmation and notify us within 2 working days of any difference.'];
@@ -183,7 +183,7 @@ function soDocHTML(so) {
   <div class="two"><div class="box"><div class="cap">To / Kepada</div><b style="font-size:13px">${esc(c.name)}</b><br>${esc(c.addr || '')}${c.addr ? '<br>' : ''}Tel ${esc(c.phone || '-')}<br><span class="sm">Customer no. ${esc(c.id)} · ${esc(c.tipe)}</span></div>
   <div class="box"><div class="cap">Details</div>${kv([['Customer PO', esc(so.po || '–')], ['Sales employee', esc(so.user)], ['Payment terms', term ? term + ' days' : 'Cash'], ['Requested delivery', so.reqDate ? fmtD(so.reqDate) : '–'], ['Shipping point', esc(shp(so.shipPt).name)], ['Sales area', esc(salesArea(so))], ['Pricelist', esc(pl.name || '')]])}</div></div>
   <p class="intro">${intro}</p>
-  <table class="ln"><thead><tr><th>No</th><th>Description</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price / gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Amount (Rp)</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td><b>${esc(it.name)}</b><br><span class="sm">${esc(it.id)} · ${esc(it.cat)}</span></td><td>${l.mto ? 'Made to order' : esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}${l.mto ? '<br><span class="sm">estimate</span>' : ''}</td><td class="r">${rp(linePpg(l, so.pl)).replace('Rp ', '')}</td><td class="r">${rp(lineFee(l)).replace('Rp ', '')}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub).replace('Rp ', '')}</td></tr>`; }).join('') || '<tr><td colspan="9" class="c">No items</td></tr>'}</tbody></table>
+  <table class="ln"><thead><tr><th>No</th><th>Description</th><th>Serial FG</th><th>Karat</th><th class="r">Weight</th><th class="r">Price / gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Amount (Rp)</th></tr></thead><tbody>${so.lines.map((l, i) => { const it = item(l.item); return `<tr><td>${i + 1}</td><td><b>${esc(it.name)}</b><br><span class="sm">${esc(it.id)} · ${esc(it.cat)}</span></td><td>${esc(l.serial)}</td><td>${esc(it.kadar)}</td><td class="r">${gr(l.berat)}</td><td class="r">${rp(linePpg(l, so.pl)).replace('Rp ', '')}</td><td class="r">${rp(lineFee(l)).replace('Rp ', '')}</td><td class="r">${+l.disc || 0}%</td><td class="r">${rp(lineCalc(l, so.pl).sub).replace('Rp ', '')}</td></tr>`; }).join('') || '<tr><td colspan="9" class="c">No items</td></tr>'}</tbody></table>
   <div class="sum"><div class="words"><div class="cap" style="margin:0">Terbilang</div><i>${terbilang(total)}</i></div>
   <table class="tot"><tr><td>Gross value</td><td>${rp(base)}</td></tr>${base - net ? `<tr><td>Discount</td><td>– ${rp(base - net)}</td></tr>` : ''}<tr><td>Net value (DPP)</td><td>${rp(net)}</td></tr><tr><td>PPN ${esc(D.rules.ppn)}%</td><td>${rp(tax)}</td></tr><tr class="g"><td>Total</td><td>${rp(total)}</td></tr></table></div>
   ${so.note ? `<p><b>Notes:</b> ${esc(so.note)}</p>` : ''}
@@ -244,7 +244,7 @@ function exportWhat(w) {
       cols: [['Number', 18], ['Date', 13], ['Customer', 26], ['Sales area', 13], ['Location', 18], ['Customer PO', 16], ['Req. delivery', 13], ['Reference', 16], ['Sales', 16], ['Status', 17], ['Lines', 7], ['Net value', 18, RP], ['Total incl. PPN', 18, RP], ['Approved by', 17], ['Delivery', 20], ['Invoice', 14], ['Attachments', 12]],
       rows: rows.map(s => { const f = soFlags(s); return [s.id, fmtD(s.date), cust(s.cust).name, salesArea(s), br(s.branch).name, s.po || '', s.reqDate ? fmtD(s.reqDate) : '', s.ref || '', s.user, s.state, s.lines.length, Math.round(soTotal(s)), soGross(s), s.approvedBy || '', f.del, f.inv, attList(s.id).length]; })},
       {name: 'Order lines', title: 'Order lines', cols: [['Number', 18], ['Customer', 26], ['Product', 26], ['Karat', 10], ['Serial FG', 16], ['Weight (g)', 11, '0.00'], ['Disc %', 8], ['Subtotal', 18, RP]],
-      rows: rows.flatMap(s => s.lines.map(l => [s.id, cust(s.cust).name, item(l.item).name, item(l.item).kadar, l.mto ? 'MTO' : l.serial, +l.berat || 0, +l.disc || 0, Math.round(lineCalc(l, s.pl).sub)]))}]);
+      rows: rows.flatMap(s => s.lines.map(l => [s.id, cust(s.cust).name, item(l.item).name, item(l.item).kadar, l.serial, +l.berat || 0, +l.disc || 0, Math.round(lineCalc(l, s.pl).sub)]))}]);
   }
   if (w === 'posorders') return exportXlsx(`POS-Transactions-${stamp}`, [{name: 'POS Transactions', title: 'POS Transactions', total: true,
     cols: [['Number', 20], ['Time', 18], ['Location', 18], ['Customer', 24], ['Serials', 30], ['Method', 11], ['Total', 18, RP], ['Proof attached', 14]],

@@ -4,14 +4,14 @@ ERP prototype for **PT Megah Abadi**, a gold and silver jewelry company. Built f
 
 **Live demo:** https://megah-erp.vercel.app
 
-> All accounts and data are samples. Data is stored only in your browser; use **Reset sample data** in the footer to start over.
+> The app starts with master data (customers, products, locations, suppliers) and opening FG stock, but no transactions. Data is stored only in your browser; use **Reset data** in the footer to clear all transactions and start fresh.
 
 ## Modules
 
 | Module | Main screens |
 |---|---|
 | **Sales Order Management** | Dashboard, Inquiries, Quotations, Sales Orders, Approvals, Delivery Due List, Billing Due List, Invoices, Credit & Debit Memos, Customers, POS Cashier, Cashier Sessions, POS Transactions, Sales Analysis, Pricelist, Sales Rules, Organization Structure |
-| **Production Planning** | Production Requests (MTO), Work Orders (SPK) |
+| **Production Planning** | Stock Replenishment (MTS), Work Orders (SPK) |
 | **Inventory** | Stock Report, Outbound Deliveries, Goods Issues, FG Serial Trace, FG Products, Raw Materials, Locations & Branches |
 | **Finance** | Incoming Payments, Journal Entries, Trial Balance, AR Aging |
 | **Purchasing** | Overview, Purchase Requests, Purchase Orders, Goods Receipts, Supplier Bills, Suppliers |
@@ -19,7 +19,7 @@ ERP prototype for **PT Megah Abadi**, a gold and silver jewelry company. Built f
 ## Highlights
 
 - **Order-to-cash flow**: Inquiry → Quotation → Sales Order → Delivery → Goods Issue → Invoice → Payment, with a document flow view for every document
-- **Hybrid MTS + MTO**: stock items are sold by FG serial; custom or out-of-stock items go to Production Planning as MTO requests and work orders
+- **Make to stock (MTS)**: finished goods are produced ahead and sold from stock by FG serial; when stock falls below a product's minimum, a production request goes to Production Planning automatically
 - **Approval rules**: supervisor approval for large orders, high discounts and credit-limit blocks
 - **FG serial tracking**: every finished good is traceable from its work order to the customer
 - **Barcode / QR**: scan by typing, with a USB scanner, or by uploading a photo of the barcode; download a QR label for any serial
@@ -34,7 +34,7 @@ Each stakeholder signs in with their own account and sees only their menus:
 |---|---|
 | Sales | Inquiries, quotations, sales orders, deliveries from the due list, invoices and credit / debit memos, POS |
 | Sales Supervisor | Approvals, pricing, sales rules |
-| Production Planning (PPIC) | MTO requests, work orders |
+| Production Planning (PPIC) | Stock replenishment, production requests, work orders |
 | Inventory | Stock, picking, goods issue, serial trace |
 | Finance | Incoming payments, journals, trial balance, AR aging |
 | Purchasing | Requisitions, purchase orders, supplier bills |

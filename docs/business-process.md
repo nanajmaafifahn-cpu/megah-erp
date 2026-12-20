@@ -12,7 +12,7 @@ Inquiry → Quotation → Sales Order → (Supervisor approval) → Outbound Del
 | Step | Role | What happens in the system |
 |---|---|---|
 | Inquiry / Quotation | Sales | Customer request and priced offer, valid 14 days |
-| Sales Order | Sales | Availability, credit limit and pricing checks |
+| Sales Order | Sales | Availability (FG serial in stock), credit limit and pricing checks |
 | Approval | Sales Supervisor | Needed when net value > Rp 50,000,000, discount > 5 %, or the customer's credit limit is exceeded |
 | Outbound Delivery | Sales | Created from the Delivery Due List (SOM) and handed to Inventory |
 | Picking | Inventory | Each FG serial is scanned (typed, barcode scanner, or uploaded barcode/QR image) and must match the delivery |
@@ -22,13 +22,14 @@ Inquiry → Quotation → Sales Order → (Supervisor approval) → Outbound Del
 
 ## Module boundaries
 
-Sales Order Management covers everything from the inquiry to the invoice (as in SAP SD): it hands MTO requests to Production Planning, deliveries to Inventory and invoices to Finance. Inventory picks and posts the goods issue; Finance records payments and keeps the books.
+Sales Order Management covers everything from the inquiry to the invoice (as in SAP SD): it triggers stock replenishment requests for Production Planning when stock runs low, hands deliveries to Inventory and invoices to Finance. Inventory picks and posts the goods issue; Finance records payments and keeps the books.
 
-## Production strategy: hybrid MTS + MTO
+## Production strategy: make to stock (MTS)
 
-- **Make to Stock**: finished goods are produced ahead and kept as serialised stock. A sales order line picks an available serial, which is reserved on confirmation.
-- **Make to Order**: custom designs, or items with no available stock, are marked MTO. On confirmation they become a *Production Request (MTO)* for Production Planning, which issues a *Work Order (SPK)*. Lead time is about 21 days and the weight is an estimate until production is done.
-- The sales order's **Order type** is derived from its lines: `MTS (in stock)`, `MTO`, or `MTS + MTO`.
+- Finished goods are produced ahead and kept as serialised stock. Sales orders and POS sales can only sell FG serials that are in stock; an out-of-stock product cannot be added to an order.
+- Each product has a **minimum stock** (FG Products master). When available stock plus planned production falls below it, a **production request** is created automatically (after a sales order is confirmed or a POS sale), or manually by PPIC.
+- PPIC issues a **Work Order (SPK)** for the request, then completes it: the new FG serials are received into the finished goods warehouse and become available for sale.
+- The sales order's **Order type** is always `MTS (make to stock)`.
 
 ## Purchasing
 

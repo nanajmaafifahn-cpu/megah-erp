@@ -9,7 +9,7 @@ const MD = {
     fix: c => { c.dch = c.tipe === 'Reseller' ? '20' : '10'; },
     used: id => usedBy([['sales document(s)', D.sos.filter(s => s.cust === id).length], ['invoice(s)', D.invoices.filter(i => i.cust === id).length], ['POS sale(s)', D.posOrders.filter(p => p.cust === id).length], ['deliveries', D.dos.filter(d => d.cust === id).length]])},
   items: {label: 'FG product', coll: () => D.items, roles: ['ppic', 'gudang'],
-    fields: [['id', 'Code / barcode', 'text', 1], ['name', 'Name', 'text', 1], ['cat', 'Category', () => [...new Set(D.items.map(i => i.cat))].map(x => [x, x]), 0, 1], ['fam', 'Family / design'], ['kadar', 'Karat', () => D.kadar.map(k => [k, k])], ['ongkos', 'Making fee (Rp)', 'number'], ['bw', 'Standard weight (g)', 'number']],
+    fields: [['id', 'Code / barcode', 'text', 1], ['name', 'Name', 'text', 1], ['cat', 'Category', () => [...new Set(D.items.map(i => i.cat))].map(x => [x, x]), 0, 1], ['fam', 'Family / design'], ['kadar', 'Karat', () => D.kadar.map(k => [k, k])], ['ongkos', 'Making fee (Rp)', 'number'], ['bw', 'Standard weight (g)', 'number'], ['min', 'Minimum stock (pcs, make to stock)', 'number']],
     used: id => usedBy([['FG serial(s)', D.serials.filter(s => s.item === id).length], ['sales document(s)', D.sos.filter(s => s.lines.some(l => l.item === id)).length], ['work order(s)', D.spks.filter(s => s.item === id).length]])},
   suppliers: {label: 'supplier', coll: () => D.suppliers, auto: ['S', 3], roles: ['pur'],
     fields: [['name', 'Name', 'text', 1], ['cat', 'Supplies', ['Gold', 'Silver', 'Alloy', 'Gemstones', 'Other']], ['phone', 'Phone'], ['termin', 'Payment terms (days)', 'number']],

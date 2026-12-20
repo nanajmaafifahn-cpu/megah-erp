@@ -32,7 +32,6 @@ function flowRows(r) {
   const sd = (lv, s) => {
     add(lv, KIND[kindOf(s)], s.id, s.date, s.state, 'so');
     D.sos.filter(x => x.ref === s.id).forEach(x => sd(lv + 1, x));
-    D.prs.filter(p => p.so === s.id).forEach(p => add(lv + 1, 'Production request (MTO)', p.id, '', p.state + (p.spk ? ' · ' + p.spk : '')));
     D.proformas.filter(p => p.so === s.id).forEach(p => add(lv + 1, 'Pro forma invoice', p.id, p.date, rp(p.total) + ' · not posted'));
     D.dos.filter(d => (d.sos || []).includes(s.id)).forEach(d => delivery(lv + 1, d));
   };

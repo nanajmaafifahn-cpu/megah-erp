@@ -7,7 +7,7 @@ const ROLES = [
   {id: 'fin', name: 'Finance', branch: 'HO', u: 'finance', pw: 'finance123'},
   {id: 'pur', name: 'Purchasing', branch: 'HO', u: 'purchasing', pw: 'purchasing123'},
 ];
-const KEY = 'megah-erp-som-v3';
+const KEY = 'megah-erp-som-v4';
 // letterhead data for printed documents (sample company data for the course project)
 const COMPANY = {id: '1000', name: 'PT Megah Abadi', cur: 'IDR', addr: 'Jl. Kemang Raya No. 18, Jakarta Selatan 12730', phone: '(021) 555-0188', email: 'sales@megahabadi.co.id', npwp: '01.234.567.8-012.000'};
 const CUST_ADDR = {C001: '', C002: 'Jl. Pasar Baru No. 45, Jakarta Pusat 10710', C003: 'Jl. Pemuda No. 112, Semarang 50132', C004: 'Jl. Otto Iskandardinata No. 77, Bandung 40251', C005: 'Jl. Bintaro Utama 3 No. 9, Tangerang Selatan 15225', C006: 'Jl. Raya Darmo No. 30, Surabaya 60264'};
@@ -54,16 +54,16 @@ function seed() {
     {id: 'C006', name: 'Mr. Hendra Gunawan', tipe: 'Retail', phone: '0856-1122-8890', limit: 0, termin: 0, branch: 'CS'}];
   D.customers.forEach(c => c.addr = CUST_ADDR[c.id] || '');
   D.items = [
-    {id: 'FG-CC18-01', name: 'Solitaire Ring', cat: 'Ring', fam: 'Solitaire', kadar: '18K', ongkos: 450000, bw: 3.2},
-    {id: 'FG-CC22-02', name: 'Classic Plain Ring', cat: 'Ring', fam: 'Plain', kadar: '22K', ongkos: 250000, bw: 4.1},
-    {id: 'FG-KL17-01', name: 'Italian Chain Necklace', cat: 'Necklace', fam: 'Chain', kadar: '17K', ongkos: 600000, bw: 8.5},
-    {id: 'FG-KL24-02', name: 'Heart Pendant Necklace', cat: 'Necklace', fam: 'Pendant', kadar: '24K', ongkos: 750000, bw: 6.0},
-    {id: 'FG-GL18-01', name: 'Engraved Bangle', cat: 'Bracelet', fam: 'Bangle', kadar: '18K', ongkos: 900000, bw: 12.4},
-    {id: 'FG-GL17-02', name: 'Nori Chain Bracelet', cat: 'Bracelet', fam: 'Chain', kadar: '17K', ongkos: 500000, bw: 7.3},
-    {id: 'FG-AT18-01', name: 'Gemstone Stud Earrings', cat: 'Earrings', fam: 'Gemstone', kadar: '18K', ongkos: 380000, bw: 2.1},
-    {id: 'FG-LT22-01', name: 'Initial Pendant', cat: 'Pendant', fam: 'Initial', kadar: '22K', ongkos: 300000, bw: 2.6},
-    {id: 'FG-CP92-01', name: 'Silver Gemstone Ring', cat: 'Ring', fam: 'Gemstone', kadar: 'Silver 925', ongkos: 85000, bw: 5.0},
-    {id: 'FG-GP92-02', name: 'Silver Chain Bracelet', cat: 'Bracelet', fam: 'Chain', kadar: 'Silver 925', ongkos: 95000, bw: 11.0}];
+    {id: 'FG-CC18-01', name: 'Solitaire Ring', cat: 'Ring', fam: 'Solitaire', kadar: '18K', ongkos: 450000, bw: 3.2, min: 7},
+    {id: 'FG-CC22-02', name: 'Classic Plain Ring', cat: 'Ring', fam: 'Plain', kadar: '22K', ongkos: 250000, bw: 4.1, min: 4},
+    {id: 'FG-KL17-01', name: 'Italian Chain Necklace', cat: 'Necklace', fam: 'Chain', kadar: '17K', ongkos: 600000, bw: 8.5, min: 4},
+    {id: 'FG-KL24-02', name: 'Heart Pendant Necklace', cat: 'Necklace', fam: 'Pendant', kadar: '24K', ongkos: 750000, bw: 6.0, min: 7},
+    {id: 'FG-GL18-01', name: 'Engraved Bangle', cat: 'Bracelet', fam: 'Bangle', kadar: '18K', ongkos: 900000, bw: 12.4, min: 4},
+    {id: 'FG-GL17-02', name: 'Nori Chain Bracelet', cat: 'Bracelet', fam: 'Chain', kadar: '17K', ongkos: 500000, bw: 7.3, min: 4},
+    {id: 'FG-AT18-01', name: 'Gemstone Stud Earrings', cat: 'Earrings', fam: 'Gemstone', kadar: '18K', ongkos: 380000, bw: 2.1, min: 4},
+    {id: 'FG-LT22-01', name: 'Initial Pendant', cat: 'Pendant', fam: 'Initial', kadar: '22K', ongkos: 300000, bw: 2.6, min: 4},
+    {id: 'FG-CP92-01', name: 'Silver Gemstone Ring', cat: 'Ring', fam: 'Gemstone', kadar: 'Silver 925', ongkos: 85000, bw: 5.0, min: 5},
+    {id: 'FG-GP92-02', name: 'Silver Chain Bracelet', cat: 'Bracelet', fam: 'Chain', kadar: 'Silver 925', ongkos: 95000, bw: 11.0, min: 5}];
   // serials with SPK link
   D.spks = []; D.serials = [];
   const locs = ['WFG', 'WFG', 'L-TP', 'L-TP', 'L-CB', 'L-CS', 'L-EV', 'PRD'];
@@ -141,8 +141,8 @@ function post(ref, at, text, lines) {
   D.journals.push(je); return je;
 }
 const setInvState = i => { if (!live(i)) return; const b = bal(i); i.state = b <= 1 ? 'Paid' : (i.paid || i.credit) ? 'Partial' : 'Unpaid'; };
-// confirmed delivery date: the requested date, pushed back while MTO production is still open
-const confDate = so => { const r = so.reqDate || so.date; const mto = D.prs.filter(p => p.so === so.id && p.state !== 'Production Done').map(p => p.need); return [r, ...mto].sort().pop(); };
+// confirmed delivery date: make-to-stock, so goods ship from stock on the requested date
+const confDate = so => so.reqDate || so.date;
 const openLines = so => so.lines.map((l, i) => ({so, l, i})).filter(x => x.l.serial && !x.l.do);
 const doNet = d => d.lines.reduce((a, dl) => { const so = doc(dl.so); return a + (so && dl.li >= 0 ? Math.round(lineCalc(so.lines[dl.li], so.pl).sub) : 0); }, 0);
 // revenue rows (net of PPN): live invoices and debit memos, minus credit memos
@@ -152,55 +152,3 @@ const salesRows = () => [
 const rowBranch = r => r.so ? (doc(r.so) || {}).branch : (D.posOrders.find(p => p.id === r.pos) || {}).branch;
 const catOf = l => item(l.item).cat || 'Other charges';
 
-/* ---------- historical demo transactions so dashboard is alive ---------- */
-function seedHistory() {
-  const saved = state.role; state.role = 'sales';
-  const used = new Set();
-  const pick = (itemId, locs) => { const f = D.serials.find(s => s.item === itemId && s.status === 'Available' && locs.includes(s.loc) && !used.has(s.id)); if (f) used.add(f.id); return f; };
-  const mk = (kind, c, b, days, lines, opts = {}) => {
-    const dch = custDch(c), d0 = addDays(today(), -days);
-    const so = {id: nextNo(...KNUM[kind]), kind, cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(d0, D.rules.leadDays)), po: opts.po || '', pl: plForDch(dch), date: ds(d0), user: ROLES[0].name, state: kind === 'INQ' ? 'Open' : 'Draft', lines: [], ref: '', approvedBy: '', note: opts.note || ''};
-    lines.forEach(([it, disc]) => { const s = pick(it, ['WFG', 'L-TP', 'L-CB', 'L-CS']); if (s) so.lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: disc || 0}); });
-    D.sos.push(so); log(so.id, `${KIND[kind]} created`); return so;
-  };
-  // full chain: inquiry > quotation > sales order > delivery > goods issue > invoice > payment
-  const chain = (c, b, days, lines, opts = {}) => {
-    const d0 = addDays(today(), -days), inq = opts.inq ? mk('INQ', c, b, days + 2, lines) : null;
-    let quo;
-    if (inq) { quo = copyDoc(inq, 'QUO', addDays(today(), -days - 1)); inq.state = 'Quoted'; }
-    else quo = mk('QUO', c, b, days + 1, lines);
-    quo.state = 'Quotation Sent';
-    const so = copyDoc(quo, 'SO', d0); quo.state = 'Ordered'; so.po = opts.po || `PO-${c}-${pad(days, 2)}`;
-    if (opts.pending) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: total exceeds limit'); return so; }
-    so.approvedBy = opts.appr ? 'Sales Supervisor' : ''; confirmSO(so, true, d0);
-    if (!opts.deliver) return so;
-    const idx = opts.partial ? [0] : so.lines.map((_, i) => i);
-    const d = createDelivery({type: 'Standard', cust: c, shipPt: so.shipPt, refs: idx.map(i => ({so, i})), at: addDays(d0, 1)}, true);
-    d.lines.forEach(l => l.ok = true); d.state = 'Picked'; postGI(d, addDays(d0, 1), true);
-    if (!opts.bill) return so;
-    const inv = createInvoice([d], addDays(d0, 1), true);
-    if (opts.pay) payInvoice(inv, opts.pay === 'part' ? Math.round(inv.total / 2) : inv.total, 'Transfer', true, addDays(d0, 3));
-    return so;
-  };
-  chain('C002', 'HO', 24, [['FG-KL17-01'], ['FG-GL18-01', 2]], {inq: true, deliver: true, bill: true, pay: true});
-  chain('C003', 'HO', 18, [['FG-CC18-01'], ['FG-AT18-01']], {deliver: true, bill: true, pay: true});
-  const s3 = chain('C004', 'CB', 9, [['FG-GL17-02'], ['FG-LT22-01']], {deliver: true, bill: true, partial: true, pay: 'part'});
-  const i3 = D.invoices.find(i => i.so === s3.id);
-  if (i3) creditMemo(i3, [0], 5, 'Price complaint / damaged goods', false, addDays(today(), -6), true);
-  chain('C002', 'HO', 4, [['FG-KL24-02'], ['FG-CC22-02']], {deliver: true});
-  chain('C003', 'HO', 2, [['FG-GL18-01'], ['FG-KL17-01'], ['FG-KL24-02'], ['FG-GL18-01'], ['FG-KL17-01']], {pending: true});
-  chain('C005', 'TP', 1, [['FG-CC18-01']], {});
-  mk('QUO', 'C006', 'CS', 0, [['FG-AT18-01']]);
-  const inq = mk('INQ', 'C004', 'CB', 0, [['FG-KL24-02']], {note: 'Customer asked by phone for a 24K pendant necklace'});
-  // MTO example
-  const mto = {id: nextNo('so', 'SO'), kind: 'SO', cust: 'C002', branch: 'HO', sorg: '1000', dch: '20', div: '01', shipPt: '1000', reqDate: ds(addDays(today(), 25)), po: 'PO-SJ-CUSTOM', pl: 'RES', date: ds(addDays(today(), -3)), user: ROLES[0].name, state: 'Draft', ref: '', approvedBy: '', note: 'Custom design with initials "SJ"',
-    lines: [{item: 'FG-LT22-01', serial: '', berat: 3.0, qty: 1, disc: 0, mto: true}]};
-  D.sos.push(mto); log(mto.id, 'Sales order created (custom design)'); confirmSO(mto, true, addDays(today(), -3));
-  // POS history
-  [['TP', 6, ['FG-CC22-02']], ['CB', 5, ['FG-CP92-01', 'FG-GP92-02']], ['CS', 3, ['FG-GL17-02']], ['TP', 2, ['FG-AT18-01']], ['EV', 1, ['FG-CP92-01']], ['CB', 0, ['FG-GP92-02']]].forEach(([b, days, its]) => {
-    const l = D.locations.find(x => x.branch === b && x.type === 'Marketing');
-    const lines = its.map(it => pick(it, [l.id])).filter(Boolean).map(s => ({serial: s.id, item: s.item, berat: s.berat, disc: 0}));
-    if (lines.length) posCheckout({branch: b, loc: l.id, cust: 'C001', lines, method: 'Cash', sessionId: null, date: addDays(today(), -days)}, true);
-  });
-  D.logs.forEach(l => l.t -= 3600000); state.role = saved;
-}

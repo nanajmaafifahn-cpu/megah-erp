@@ -3,7 +3,7 @@ function checkSO(so) {
   const k = kindOf(so), net = soTotal(so), c = cust(so.cust), issues = [];
   if (!so.lines.length) issues.push({lvl: 'b', msg: `${KIND[k]} has no item lines yet.`});
   if (k === 'INQ') return issues;
-  so.lines.forEach((l, i) => { if (!l.serial && !l.mto) issues.push({lvl: 'b', msg: `Line ${i + 1}: select an FG serial or mark it as MTO.`}); });
+  so.lines.forEach((l, i) => { if (!l.serial) issues.push({lvl: 'b', msg: `Line ${i + 1}: ${item(l.item).name} is out of stock. Only FG in stock can be sold (make to stock); Production Planning replenishes the stock.`}); });
   const maxD = Math.max(0, ...so.lines.map(l => effDisc(l, so.pl)));
   if (maxD > D.rules.maxDisc) issues.push({lvl: 'w', appr: true, msg: `Discount ${maxD}% below the list price (line discount and manual price changes) exceeds the ${D.rules.maxDisc}% limit: supervisor approval required.`});
   if (net > D.rules.maxNoApproval) issues.push({lvl: 'w', appr: true, msg: `Net value ${rp(net)} exceeds the ${rp(D.rules.maxNoApproval)} limit: supervisor approval required.`});
@@ -13,8 +13,6 @@ function checkSO(so) {
       ? {lvl: 'w', appr: true, msg: `Credit block: outstanding AR ${rp(open)} + order ${rp(g)} incl. PPN > limit ${rp(c.limit)}. The supervisor must release the order.`}
       : {lvl: 'w', msg: `Credit limit warning: outstanding AR ${rp(open)} + order ${rp(g)} incl. PPN > limit ${rp(c.limit)}.`});
   }
-  const mtoDate = ds(addDays(today(), 21));
-  if (so.lines.some(l => l.mto) && (so.reqDate || '') < mtoDate) issues.push({lvl: 'w', msg: `Requested delivery date ${fmtD(so.reqDate)} cannot be met for MTO lines: earliest confirmed date is ${fmtD(mtoDate)}.`});
   if (so.reqDate && so.reqDate < ds(today()) && ['Draft', 'Quotation Sent', 'Rejected'].includes(so.state)) issues.push({lvl: 'w', msg: 'The requested delivery date is in the past.'});
   return issues;
 }
@@ -27,7 +25,7 @@ function copyDoc(src, kind, at) {
   delete n.confirmed;
   n.lines = n.lines.map(l => {
     delete l.do; delete l.inv;
-    if (l.serial) { const s = ser(l.serial); if (!s || s.status !== 'Available') { const alt = D.serials.find(x => x.item === l.item && x.status === 'Available' && !n.lines.some(y => y.serial === x.id) && SALE_LOCS.includes(x.loc)); if (alt) { l.serial = alt.id; l.berat = alt.berat; } else { l.serial = ''; l.mto = true; } } }
+    if (l.serial) { const s = ser(l.serial); if (!s || s.status !== 'Available') { const alt = D.serials.find(x => x.item === l.item && x.status === 'Available' && !n.lines.some(y => y.serial === x.id) && SALE_LOCS.includes(x.loc)); if (alt) { l.serial = alt.id; l.berat = alt.berat; } else { l.serial = ''; } } }
     return l;
   });
   D.sos.push(n); log(n.id, `${KIND[kind]} created with reference to ${KIND[kindOf(src)]} ${src.id}`); log(src.id, `${KIND[kind]} ${n.id} created from this document`);
@@ -43,13 +41,9 @@ function submitSO(so) {
 }
 
 function confirmSO(so, silent, at) {
-  // reserve serials, transfer MTO requirements to production planning
-  so.lines.forEach(l => {
-    if (l.mto) {
-      const pr = {id: nextNo('pr', 'MTO'), so: so.id, item: l.item, berat: l.berat, need: ds(addDays(at0(at), 21)), state: 'Requested', spk: '', serial: ''};
-      D.prs.push(pr); log(so.id, `Line ${item(l.item).name} forwarded to PPIC as ${pr.id}`); log(pr.id, `Production request from ${so.id}`);
-    } else { const s = ser(l.serial); s.status = 'Reserved'; s.ref = so.id; }
-  });
+  // reserve the FG serials; stock that drops below the minimum is replenished by Production Planning (make to stock)
+  so.lines.forEach(l => { const s = ser(l.serial); s.status = 'Reserved'; s.ref = so.id; });
+  [...new Set(so.lines.map(l => l.item))].forEach(it => { const p = reorderCheck(it, at); if (p) log(so.id, `${item(it).name} below minimum stock after this order: production request ${p.id} sent to PPIC`); });
   so.state = 'Sales Order'; so.confirmed = Date.now();
   log(so.id, `Sales order confirmed; stock reserved; confirmed delivery date ${fmtD(confDate(so))}`, so.lines.filter(l => l.serial).map(l => l.serial));
   if (D.rules.autoDlv && openLines(so).length) createDelivery({type: 'Standard', cust: so.cust, shipPt: so.shipPt, refs: openLines(so), at}, true);
@@ -180,5 +174,35 @@ function posCheckout(o, silent) {
   log(inv.id, `Automatic invoice from ${p.id}`);
   if (!kredit) payInvoice(inv, total, o.method, true, at);
   if (o.sessionId) { const s = D.sessions.find(x => x.id === o.sessionId); if (s) { s.sales += total; if (o.method === 'Cash') s.cash += total; } }
+  [...new Set(lines.map(l => l.item))].forEach(it => reorderCheck(it, at));
   return p;
+}
+
+/* ================= make to stock: replenishment ================= */
+// FG is produced ahead for stock; Production Planning refills each product up to its minimum stock level
+const availQty = it => D.serials.filter(s => s.item === it && s.status === 'Available').length;
+const resQty = it => D.serials.filter(s => s.item === it && s.status === 'Reserved').length;
+const openProd = it => D.prs.filter(p => p.item === it && ['Requested', 'In Production'].includes(p.state)).reduce((a, p) => a + p.qty, 0);
+const minOf = it => +(item(it).min ?? 4);
+const belowMin = it => availQty(it) < minOf(it);
+const suggestQty = it => Math.max(1, minOf(it) * 2 - availQty(it) - openProd(it));
+function createProdReq(it, qty, reason, at) {
+  const p = {id: nextNo('pr', 'PP'), item: it, qty: Math.max(1, Math.round(+qty || 0)), reason, date: ds(at0(at)), need: ds(addDays(at0(at), 14)), state: 'Requested', spk: '', serials: []};
+  D.prs.push(p); log(p.id, `Production request for stock: ${p.qty} × ${item(it).name} (${reason})`); return p;
+}
+// reorder point: available + already planned below the minimum creates a request
+function reorderCheck(it, at) { if (availQty(it) + openProd(it) < minOf(it)) return createProdReq(it, suggestQty(it), 'Reorder point', at); }
+function startProduction(p, at) {
+  const d = at0(at); p.state = 'In Production'; p.spk = `SPK-${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`;
+  D.spks.push({id: p.spk, item: p.item, qty: p.qty, status: 'In Progress', created: ds(d), pr: p.id});
+  log(p.id, `SPK ${p.spk} issued for ${p.qty} pcs`);
+}
+function finishProduction(p) {
+  const it = item(p.item), sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Done';
+  for (let k = 0; k < p.qty; k++) {
+    let n = D.serials.length + 1, sid; do { sid = `${it.id.replace('FG-', '')}-${pad(n++)}`; } while (ser(sid));
+    const w = +(it.bw * (0.95 + ((D.serials.length * 7) % 11) / 100)).toFixed(2);
+    D.serials.push({id: sid, item: it.id, kadar: it.kadar, berat: w, spk: p.spk, loc: 'WFG', status: 'Available', ref: ''}); p.serials.push(sid);
+  }
+  p.state = 'Production Done'; log(p.id, `${p.qty} FG received from QC into the finished goods warehouse (${p.spk})`, p.serials);
 }

@@ -1,6 +1,6 @@
 # Project structure
 
-The application is a static single-page app: plain HTML, CSS and JavaScript with no build step. All data is sample data kept in the browser's `localStorage`.
+The application is a static single-page app: plain HTML, CSS and JavaScript with no build step. Data is kept in the browser's `localStorage`; the app starts with master data and opening stock but no transactions.
 
 ```
 frontend/
@@ -18,7 +18,7 @@ frontend/
     │   └── documents.js     Attachments, OCR order scan, barcode/QR scan and labels, printing, Excel export
     ├── views/
     │   ├── sales.js         Dashboard, inquiries, quotations, sales orders, POS
-    │   ├── logistics.js     Outbound deliveries, MTO production requests
+    │   ├── logistics.js     Outbound deliveries, stock replenishment (MTS)
     │   ├── finance.js       Billing, accounting, reports, configuration
     │   ├── purchasing.js    Purchasing screens
     │   ├── master-data.js   CRUD for customers, products, materials, locations…

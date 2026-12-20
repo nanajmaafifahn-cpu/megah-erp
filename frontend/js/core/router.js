@@ -2,7 +2,7 @@
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
   {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['inquiries', 'Inquiries'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['duelist', 'Delivery Due List'], ['billing', 'Billing Due List'], ['invoices', 'Invoices'], ['memos', 'Credit & Debit Memos'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Sales Rules'], ['org', 'Organization Structure']]},
-  {id: 'ppc', label: 'Production Planning', sub: [['mto', 'Production Requests (MTO)'], ['spk', 'Work Orders (SPK)']]},
+  {id: 'ppc', label: 'Production Planning', sub: [['replen', 'Stock Replenishment (MTS)'], ['spk', 'Work Orders (SPK)']]},
   {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['deliveries', 'Outbound Deliveries'], ['gis', 'Goods Issues'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
   {id: 'fin', label: 'Finance', sub: [['payments', 'Incoming Payments'], ['journal', 'Journal Entries'], ['ledger', 'Trial Balance'], ['aging', 'AR Aging']]},
   {id: 'pur', label: 'Purchasing', sub: [['purchasing', 'Overview'], ['preqs', 'Purchase Requests'], ['porders', 'Purchase Orders'], ['grns', 'Goods Receipts'], ['bills', 'Supplier Bills'], ['suppliers', 'Suppliers']]}];
@@ -15,17 +15,17 @@ const ICONS = {
   fin: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   pur: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12L22 7H6.2"/>'};
 const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id === v || (m.sub || []).some(s => s[0] === v)) || MENUS[0];
-const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', 'mto-form', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
+const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
 // which features each stakeholder sees; document detail pages (so/do/inv) open from links for everyone
 const ACCESS = {
   sales: ['dashboard', 'inquiries', 'quotations', 'orders', 'duelist', 'billing', 'invoices', 'memos', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'org', 'stock', 'deliveries', 'trace', 'products'],
   sup: ['dashboard', 'inquiries', 'quotations', 'orders', 'approvals', 'duelist', 'billing', 'invoices', 'memos', 'customers', 'pos', 'sessions', 'posorders', 'salesrep', 'pricelist', 'rules', 'org', 'stock', 'deliveries', 'trace', 'aging'],
-  ppic: ['mto', 'spk', 'stock', 'trace', 'products', 'materials', 'purchasing', 'preqs', 'porders'],
-  gudang: ['stock', 'deliveries', 'gis', 'trace', 'products', 'materials', 'locations', 'mto', 'purchasing', 'porders', 'grns'],
+  ppic: ['replen', 'spk', 'stock', 'trace', 'products', 'materials', 'purchasing', 'preqs', 'porders'],
+  gudang: ['stock', 'deliveries', 'gis', 'trace', 'products', 'materials', 'locations', 'replen', 'purchasing', 'porders', 'grns'],
   fin: ['payments', 'invoices', 'memos', 'journal', 'ledger', 'aging', 'orders', 'posorders', 'customers', 'salesrep', 'org', 'purchasing', 'porders', 'bills', 'suppliers'],
   pur: ['purchasing', 'preqs', 'porders', 'grns', 'bills', 'suppliers', 'materials', 'stock']};
-const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'mto', gudang: 'stock', fin: 'payments', pur: 'purchasing'};
-const can = v => ['so', 'do', 'inv', 'mto-form'].includes(v) || (ACCESS[state.role] || []).includes(v);
+const HOME = {sales: 'dashboard', sup: 'approvals', ppic: 'replen', gudang: 'stock', fin: 'payments', pur: 'purchasing'};
+const can = v => ['so', 'do', 'inv'].includes(v) || (ACCESS[state.role] || []).includes(v);
 const visMenus = () => MENUS.map(m => ({...m, sub: (m.sub || []).filter(([v]) => can(v))})).filter(m => m.sub.length);
 const sells = () => ['sales', 'sup'].includes(state.role);
 
