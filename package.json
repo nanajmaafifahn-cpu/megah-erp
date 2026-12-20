@@ -1,0 +1,12 @@
+{
+  "name": "megah-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ERP prototype for PT Megah Abadi (gold & silver jewelry): Sales Order Management, Production Planning, Inventory, Finance and Purchasing.",
+  "scripts": {
+    "start": "npx --yes serve@14.2.4 frontend -l 3000",
+    "dev": "npx --yes serve@14.2.4 frontend -l 3000"
+  },
+  "keywords": ["erp", "sap-sd", "order-to-cash", "sales-order-management", "prototype"],
+  "license": "UNLICENSED"
+}
