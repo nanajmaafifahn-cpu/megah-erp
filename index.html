@@ -187,7 +187,8 @@ td select[data-k=serial]{min-width:190px}td select[data-k=item]{min-width:170px}
 .prod b{display:block;font-size:13px;line-height:1.3}
 .prod span{font-size:12px;color:var(--mut)}
 .cart{display:flex;flex-direction:column;gap:10px}
-.scan{display:flex;gap:8px}
+.scan{display:flex;gap:8px;flex-wrap:wrap}
+.scan input{min-width:180px}
 .scan input{flex:1;border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--card)}
 .pay{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .pay button{min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
@@ -860,6 +861,41 @@ const LIBS = {};
 const lib = src => LIBS[src] || (LIBS[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => { delete LIBS[src]; s.remove(); rej(new Error('Could not load the library: an internet connection is needed')); }; document.head.appendChild(s); }));
 const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const XLS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const ZX = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+const QRG = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+// read a barcode / QR code from an uploaded image (QR, Code 128, Code 39, EAN…)
+async function decodeImage(f) {
+  if (!/^image\//.test(f.type)) throw new Error('Upload a photo or screenshot (JPG / PNG) of the barcode');
+  await lib(ZX);
+  const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  const rd = new ZXing.BrowserMultiFormatReader(hints), u = URL.createObjectURL(f);
+  try { return (await rd.decodeFromImageUrl(u)).getText().trim(); }
+  catch (e) { throw new Error('No barcode found in the image: use a sharper, well-lit photo with the whole code visible'); }
+  finally { URL.revokeObjectURL(u); try { rd.reset(); } catch (e) {} }
+}
+async function onScanUpload(t) {
+  const f = t.files && t.files[0], k = t.dataset.scanup; t.value = ''; if (!f) return;
+  toast('Reading barcode…');
+  let code; try { code = await decodeImage(f); } catch (e) { return toast(e.message, true); }
+  toast('Barcode read: ' + code);
+  if (k === 'pick') return pickScan(D.dos.find(x => x.id === state.id), code);
+  if (k === 'pos') return scanToCart(code);
+  if (k === 'trace') { state.q = code; return render(); }
+}
+// QR label (PNG) for an FG serial: printed and attached to the item, or uploaded back to test the scanner
+async function qrLabel(id) {
+  const s = ser(id); if (!s) return toast('Serial not found', true);
+  try { await lib(QRG); } catch (e) { return toast(e.message, true); }
+  const q = qrcode(0, 'M'); q.addData(s.id); q.make();
+  const n = q.getModuleCount(), cell = 10, qs = n * cell, W = qs + 80, H = qs + 150;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(40 + k * cell, 40 + r * cell, cell, cell);
+  x.textAlign = 'center'; x.font = 'bold 26px sans-serif'; x.fillText(s.id, W / 2, qs + 80);
+  x.font = '18px sans-serif'; x.fillText(`${item(s.item).name} · ${s.kadar} · ${gr(s.berat)}`, W / 2, qs + 110);
+  x.font = '14px sans-serif'; x.fillStyle = '#666'; x.fillText(COMPANY.name, W / 2, qs + 134);
+  c.toBlob(b => { dl(b, `label-${s.id}.png`); toast('QR label downloaded: upload it with "Upload barcode" to scan'); }, 'image/png');
+}
 const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 const dataBlob = u => { const [h, b] = u.split(','); const bin = atob(b); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], {type: h.slice(5, h.indexOf(';'))}); };
 
@@ -1385,7 +1421,7 @@ V.pos = () => {
   return CP(`POS Cashier · ${esc(br(P.branch).name)}`, `<span class="mut small">${esc(open.id)} · opened ${fmtT(open.opened)}</span><button class="btn" data-act="pos-close">Close session</button>`) + `
   <div class="pos">
     <div class="card">
-      <form class="scan" id="scanF"><input id="scan" placeholder="Scan / type an FG serial barcode, then press Enter" autocomplete="off" aria-label="Scan barcode"><button class="btn p">Scan</button></form>
+      <form class="scan" id="scanF"><input id="scan" placeholder="Scan / type an FG serial barcode, then press Enter" autocomplete="off" aria-label="Scan barcode"><button class="btn p">Scan</button><label class="btn" title="Upload a photo or screenshot of the barcode / QR label">Upload barcode<input type="file" accept="image/*" data-scanup="pos" hidden></label></form>
       <p class="small mut" style="margin:8px 0 0">Display stock at ${esc(l.name)}: ${stock.length} item(s). Click a product card to simulate a scan.</p>
       <div class="prods">${stock.map(s => { const it = item(s.item); return `<button class="prod" data-scan="${esc(s.id)}"><div class="pic">${esc(it.kadar)}</div><b>${esc(it.name)}</b><span>${esc(s.id)} · ${gr(s.berat)}</span><br><span>${rp(lineCalc({item: s.item, berat: s.berat, qty: 1}, plid).sub)}</span></button>`; }).join('') || '<p class="mut">Display stock is empty. Request a transfer from the warehouse.</p>'}</div>
     </div>
@@ -1449,9 +1485,9 @@ V.do = () => {
     <div class="f"><label>Goods issue</label>${g ? `${esc(g.id)} · ${fmtD(g.date)} · ${rp(g.value)}` : 'Not posted'}</div>
     <div class="f"><label>Billing status</label>${!billRel ? 'Not billing-relevant' : d.inv ? `<a href="#" data-open="inv" data-id="${esc(d.inv)}">${esc(d.inv)}</a>` : gi ? 'In the billing due list' : 'Billing after goods issue'}</div>
     ${d.reason ? `<div class="f"><label>Reason</label>${esc(d.reason)}</div>` : ''}</div>
-  ${!gi && d.state === 'Ready to Pick' ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan the FG serial picked from the shelf, then press Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button></form>` : ''}
+  ${!gi && d.state === 'Ready to Pick' ? `<form class="scan" id="pickF" style="margin-bottom:10px"><input id="pick" placeholder="Scan the FG serial picked from the shelf, then press Enter" autocomplete="off" aria-label="Scan serial" ${canG ? '' : 'disabled'}><button class="btn p" ${canG ? '' : 'disabled'}>Scan</button><label class="btn" title="Upload a photo or screenshot of the barcode / QR label"${canG ? '' : ' style="pointer-events:none;opacity:.5"'}>Upload barcode<input type="file" accept="image/*" data-scanup="pick" hidden></label></form>` : ''}
   <div class="scroll"><table><thead><tr><th>Item</th><th>Product</th><th>Serial</th><th>Source</th><th>Location</th><th class="r">Weight</th><th>Source SPK</th><th>Picking</th></tr></thead><tbody>
-  ${d.lines.map((l, k) => { const s = ser(l.serial); return `<tr><td>${(k + 1) * 10}</td><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b></td><td class="small">${esc(l.so || '–')}</td><td>${gi ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Picked</span>' : `<span class="tag w">Pending</span>${canG && !gi ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulate scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
+  ${d.lines.map((l, k) => { const s = ser(l.serial); return `<tr><td>${(k + 1) * 10}</td><td>${esc(item(l.item).name)}</td><td><b>${esc(l.serial)}</b> <button class="btn" style="min-height:28px;padding:2px 8px;font-size:12px" data-qr="${esc(l.serial)}" title="Download the QR label of this serial">QR</button></td><td class="small">${esc(l.so || '–')}</td><td>${gi ? 'Customer' : esc(loc(s.loc).name)}</td><td class="r">${gr(s.berat)}</td><td>${esc(s.spk)}</td><td>${l.ok ? '<span class="tag ok">Picked</span>' : `<span class="tag w">Pending</span>${canG && !gi ? ` <button class="btn" style="min-height:32px;padding:4px 8px" data-pickdemo="${esc(l.serial)}">Simulate scan</button>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>
   <p class="small mut">The system rejects serials that do not match the delivery, so shipped goods always match the order. Goods issue reduces warehouse stock and posts the inventory value to cost of goods sold.</p></div>`;
 };
 
@@ -1552,13 +1588,13 @@ V.trace = () => {
   const q = (state.q || '').trim(); const s = q ? ser(q) : null;
   const evts = s ? D.logs.filter(l => l.serials.includes(s.id)).sort((a, b) => a.t - b.t) : [];
   const spk = s ? D.spks.find(x => x.id === s.spk) : null;
-  return CP('FG Serial Trace') + `<div class="card" style="margin-bottom:14px"><form class="scan" id="trF"><input id="trq" placeholder="Scan or type an FG serial, e.g. ${esc(D.serials[3].id)}" value="${esc(q)}" aria-label="Serial FG"><button class="btn p">Trace</button></form>
+  return CP('FG Serial Trace') + `<div class="card" style="margin-bottom:14px"><form class="scan" id="trF"><input id="trq" placeholder="Scan or type an FG serial, e.g. ${esc(D.serials[3].id)}" value="${esc(q)}" aria-label="Serial FG"><button class="btn p">Trace</button><label class="btn" title="Upload a photo or screenshot of the barcode / QR label">Upload barcode<input type="file" accept="image/*" data-scanup="trace" hidden></label></form>
   <p class="small mut" style="margin:8px 0 0">Sample serials: ${D.serials.filter((x, i) => i % 9 === 0).slice(0, 6).map(x => `<a href="#" data-trace="${esc(x.id)}">${esc(x.id)}</a>`).join(', ')}</p></div>
   ${q && !s ? '<div class="alert b">Serial not found.</div>' : ''}
   ${s ? `<div class="grid g2"><div class="card"><div class="mut small">Serial FG</div><div class="docno">${esc(s.id)}</div><div class="fields" style="grid-template-columns:1fr">
   <div class="f"><label>Product</label>${esc(item(s.item).name)} (${esc(item(s.item).id)})</div><div class="f"><label>Karat / weight</label>${esc(s.kadar)} · ${gr(s.berat)}</div>
   <div class="f"><label>Source SPK</label><b>${esc(s.spk)}</b> ${spk ? `<span class="small mut">· created ${fmtD(spk.created)} · ${esc(spk.status)}</span>` : ''}</div>
-  <div class="f"><label>Location</label>${s.loc === 'CUST' ? 'Already with customer' : esc(loc(s.loc).name)}</div><div class="f"><label>Status</label>${tagState(s.status)} ${s.ref ? `<span class="small">${esc(s.ref)}</span>` : ''}</div></div></div>
+  <div class="f"><label>Location</label>${s.loc === 'CUST' ? 'Already with customer' : esc(loc(s.loc).name)}</div><div class="f"><label>Barcode label</label><button class="btn" data-qr="${esc(s.id)}">Download QR label</button></div><div class="f"><label>Status</label>${tagState(s.status)} ${s.ref ? `<span class="small">${esc(s.ref)}</span>` : ''}</div></div></div>
   <div class="card"><h3 style="font-size:16px;margin-bottom:8px">History</h3><ul class="tl"><li class="d">Produced via ${esc(s.spk)} and received from QC</li>${evts.map(e => `<li class="d">${fmtT(e.t)} · ${esc(e.doc)}: ${esc(e.msg)}</li>`).join('')}</ul></div></div>` : ''}`;
 };
 V.salesrep = () => {
@@ -1851,6 +1887,7 @@ document.addEventListener('click', e => {
   if (d.scan) return scanToCart(d.scan);
   if (d.cdel != null) { state.pos.cart.splice(+d.cdel, 1); return render(); }
   if (d.pm) { state.pos.method = d.pm; return render(); }
+  if (d.qr) return qrLabel(d.qr);
   if (d.pickdemo) return pickScan(D.dos.find(x => x.id === state.id), d.pickdemo);
   if (d.close != null) return closeModal();
   const a = d.act; if (!a) return;
@@ -2115,7 +2152,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const t = e.target, so = state.view === 'so' ? curSO() : null;
-  if (t.type === 'file') return onFile(t);
+  if (t.type === 'file') return t.dataset.scanup ? onScanUpload(t) : onFile(t);
   if (t.id === 'role') { state.role = t.value; toast('Role: ' + role().name); return render(); }
   if (t.id === 'pcu') { state.pos.cust = t.value; return render(); }
   if (t.id === 'dlSp' || t.id === 'dlDate') { state.dl = {sp: $('#dlSp').value, date: $('#dlDate').value || ds(today())}; return render(); }
