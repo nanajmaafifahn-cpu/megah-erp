@@ -1345,7 +1345,7 @@ V.so = () => {
     ${edit && so.lines.length && !issues.length && k !== 'INQ' ? '<div class="alert ok">Pricing, PPN, credit limit, availability and delivery date checked. The order can be confirmed directly without approval.</div>' : ''}
     <div class="scroll"><table><thead><tr><th>Product</th><th>Serial FG${isSO && !edit ? ' / delivery' : ''}</th><th class="r">Weight</th><th class="r">Price/gram</th><th class="r">Making fee</th><th class="r">Disc</th><th class="r">Net value</th><th></th></tr></thead>
     <tbody>${lineRows || `<tr><td colspan="8" class="mut">No lines yet. ${edit ? 'Add products below.' : ''}</td></tr>`}</tbody></table></div>
-    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select product">${opt(D.items, '', x => x.name + ' (' + x.kadar + ')')}</select><button class="btn" data-act="add-line">+ Add product</button>${S ? `<label class="btn" title="Photo of a handwritten or printed customer order">Scan order photo (OCR)<input type="file" accept="image/*" data-ocr="1" hidden></label>` : ''}</div>` : ''}
+    ${edit ? `<div class="acts" style="margin-top:10px"><select class="inp" id="addItem" style="width:auto" aria-label="Select a product to add"><option value="" selected disabled>Choose a product to add…</option>${D.items.map(x => `<option value="${esc(x.id)}">${esc(x.name + ' (' + x.kadar + ')')}</option>`).join('')}</select><button class="btn" data-act="add-line" id="addBtn" disabled>+ Add product</button>${S ? `<label class="btn" title="Photo of a handwritten or printed customer order">Scan order photo (OCR)<input type="file" accept="image/*" data-ocr="1" hidden></label>` : ''}</div>` : ''}
     <div class="tot"><div><span class="mut">Gross value</span><span>${rp(base)}</span></div><div><span class="mut">Discount</span><span>– ${rp(base - net)}</span></div><div><span class="mut">Net value (DPP)</span><span>${rp(net)}</span></div><div><span class="mut">PPN ${esc(D.rules.ppn)}%</span><span>${rp(tax)}</span></div><div class="big"><span>Total</span><span>${rp(net + tax)}</span></div></div>
     <p class="small mut">Price = weight × price per gram for the karat and pricelist (from the distribution channel) + making fee, less discount, plus PPN.</p>
   </div>
@@ -1781,7 +1781,7 @@ document.addEventListener('click', e => {
     closeModal(); toast(`${n} line(s) added from the photo${mto ? `, ${mto} as MTO (out of stock)` : ''}`); return render();
   }
   if (a === 'add-line') {
-    const it = $('#addItem').value; const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
+    const it = $('#addItem').value; if (!it) return toast('Choose a product to add first', true); const s = D.serials.find(x => x.item === it && x.status === 'Available' && !so.lines.some(l => l.serial === x.id) && ['WFG', 'L-TP', 'L-CB', 'L-CS', 'L-EV'].includes(x.loc));
     so.lines.push(s ? {item: it, serial: s.id, berat: s.berat, qty: 1, disc: 0} : {item: it, serial: '', berat: item(it).bw, qty: 1, disc: 0, mto: true});
     if (!s) toast('Out of stock: line automatically marked as MTO (new production)');
     return render();
@@ -2008,6 +2008,7 @@ function pickCustomer(so, val, final) {
   state.custTyped = v; const lnk = document.querySelector('#app [data-act="cust-new"]'); if (lnk) lnk.dataset.name = v;
   if (v) toast(`"${v}" is not a customer yet: click "+ New customer" to add it`);
 }
+document.addEventListener('change', e => { if (e.target.id === 'addItem') $('#addBtn').disabled = !e.target.value; });
 document.addEventListener('input', e => { if (e.target.id === 'fc' && state.view === 'so') { const so = curSO(); if (so && D.customers.some(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase())) pickCustomer(so, e.target.value, false); return; } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { state.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
 document.addEventListener('submit', e => {
