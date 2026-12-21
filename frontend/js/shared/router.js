@@ -1,19 +1,17 @@
-/* ================= state & routing ================= */
+/* Shared: app state, module menus, role access and routing */
 const state = {role: 'sales', view: 'dashboard', id: null, q: '', draft: null, pos: null};
 const MENUS = [
   {id: 'som', label: 'Sales Order Management', sub: [['dashboard', 'Dashboard'], ['inquiries', 'Inquiries'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['approvals', 'Approvals'], ['duelist', 'Delivery Due List'], ['billing', 'Billing Due List'], ['invoices', 'Invoices'], ['memos', 'Credit & Debit Memos'], ['customers', 'Customers'], ['pos', 'POS Cashier'], ['sessions', 'Cashier Sessions'], ['posorders', 'POS Transactions'], ['salesrep', 'Sales Analysis'], ['pricelist', 'Pricelist'], ['rules', 'Sales Rules'], ['org', 'Organization Structure']]},
-  {id: 'ppc', label: 'Production Planning', sub: [['replen', 'Stock Replenishment (MTS)'], ['spk', 'Work Orders (SPK)']]},
-  {id: 'stk', label: 'Inventory', sub: [['stock', 'Stock Report'], ['deliveries', 'Outbound Deliveries'], ['gis', 'Goods Issues'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['materials', 'Raw Materials'], ['locations', 'Locations & Branches']]},
-  {id: 'fin', label: 'Finance', sub: [['payments', 'Incoming Payments'], ['journal', 'Journal Entries'], ['ledger', 'Trial Balance'], ['aging', 'AR Aging']]},
-  {id: 'pur', label: 'Purchasing', sub: [['purchasing', 'Overview'], ['preqs', 'Purchase Requests'], ['porders', 'Purchase Orders'], ['grns', 'Goods Receipts'], ['bills', 'Supplier Bills'], ['suppliers', 'Suppliers']]}];
-const VMAP = {so: 'som', do: 'stk', inv: 'som'};
+  {id: 'mm', label: 'Material Management', sub: [['stock', 'Stock Report'], ['deliveries', 'Outbound Deliveries'], ['gis', 'Goods Issues'], ['trace', 'FG Serial Trace'], ['products', 'FG Products'], ['locations', 'Locations & Branches'], ['purchasing', 'Procurement Overview'], ['materials', 'Raw Materials'], ['preqs', 'Purchase Requests'], ['porders', 'Purchase Orders'], ['grns', 'Goods Receipts'], ['bills', 'Supplier Bills'], ['suppliers', 'Suppliers']]},
+  {id: 'pp', label: 'Production Planning', sub: [['replen', 'Stock Replenishment (MTS)'], ['spk', 'Work Orders (SPK)']]},
+  {id: 'fi', label: 'Financial Accounting', sub: [['payments', 'Incoming Payments'], ['journal', 'Journal Entries'], ['ledger', 'Trial Balance'], ['aging', 'AR Aging']]}];
+const VMAP = {so: 'som', do: 'mm', inv: 'som'};
 const VSUB = {so: 'orders', do: 'deliveries', inv: 'invoices'};
 const ICONS = {
   som: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
-  ppc: '<path d="M3 21V10l5 3V10l5 3V6l8 4v11z"/><path d="M7 17h2M12 17h2M17 17h1"/>',
-  stk: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
-  fin: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
-  pur: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12L22 7H6.2"/>'};
+  pp: '<path d="M3 21V10l5 3V10l5 3V6l8 4v11z"/><path d="M7 17h2M12 17h2M17 17h1"/>',
+  mm: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  fi: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'};
 const menuOf = v => MENUS.find(m => m.id === VMAP[v]) || MENUS.find(m => m.id === v || (m.sub || []).some(s => s[0] === v)) || MENUS[0];
 const VIEWS_OK = new Set(['dashboard', 'so', 'do', 'inv', ...MENUS.flatMap(m => (m.sub || []).map(s => s[0]))]);
 // which features each stakeholder sees; document detail pages (so/do/inv) open from links for everyone
@@ -48,3 +46,4 @@ const tagState = s => {
   return `<span class="tag ${m[s] ?? ''}">${esc(s)}</span>`;
 };
 const flt = (rows, f) => { const q = state.q.toLowerCase(); return q ? rows.filter(r => f(r).toLowerCase().includes(q)) : rows; };
+const V = {};

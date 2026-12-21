@@ -1,4 +1,4 @@
-/* ================= business logic ================= */
+/* SOM – Sales Order Management: sales document checks, confirmation, billing, memos, POS */
 function checkSO(so) {
   const k = kindOf(so), net = soTotal(so), c = cust(so.cust), issues = [];
   if (!so.lines.length) issues.push({lvl: 'b', msg: `${KIND[k]} has no item lines yet.`});
@@ -50,39 +50,6 @@ function confirmSO(so, silent, at) {
   if (!silent) toast(`${so.id} confirmed`);
 }
 
-/* outbound delivery: with reference to sales orders (partial or combined), free of charge, or without reference */
-function createDelivery(o, silent) {
-  const at = at0(o.at);
-  const d = {id: nextNo('do', 'DO'), type: o.type || 'Standard', so: '', sos: [], cust: o.cust, shipPt: o.shipPt, date: ds(at), gi: '', inv: '', state: 'Ready to Pick', reason: o.reason || '', lines: []};
-  if (d.type === 'Standard') {
-    o.refs.forEach(({so, i}) => { const l = so.lines[i]; l.do = d.id; d.lines.push({serial: l.serial, item: l.item, so: so.id, li: i, ok: false}); if (!d.sos.includes(so.id)) d.sos.push(so.id); });
-    d.so = d.sos[0] || '';
-    d.plannedGI = d.sos.map(s => confDate(doc(s))).sort()[0] || d.date;
-  } else {
-    if (o.ref) { d.so = o.ref; d.sos = [o.ref]; }
-    o.serials.forEach(sid => { const s = ser(sid); s.status = 'Reserved'; s.ref = d.id; d.lines.push({serial: sid, item: s.item, so: o.ref || '', li: -1, ok: false}); });
-    d.plannedGI = d.date;
-  }
-  D.dos.push(d);
-  log(d.id, `${d.type} delivery created${d.sos.length ? ' with reference to ' + d.sos.join(', ') : ' without reference'}; ${d.lines.length} item(s); shipping point ${d.shipPt}`);
-  d.sos.forEach(s => log(s, `${d.type === 'Standard' ? 'Outbound' : d.type} delivery ${d.id} created (${d.lines.filter(l => l.so === s).length} item(s))`));
-  if (!silent) toast(`${d.id} created`);
-  return d;
-}
-
-// post goods issue: stock reduced, inventory value moved to COGS, recorded in the document flow
-function postGI(d, at, silent) {
-  const gi = {id: nextNo('gi', 'GI'), do: d.id, pos: '', cust: d.cust, date: ds(at0(at)), lines: d.lines.map(l => { const s = ser(l.serial); return {serial: l.serial, item: l.item, cost: costOf(s)}; })};
-  gi.value = gi.lines.reduce((a, l) => a + l.cost, 0);
-  D.gis.push(gi); d.gi = gi.id; d.state = 'Goods Issued'; d.done = Date.now();
-  d.lines.forEach(l => { const s = ser(l.serial); s.status = 'Sold'; s.loc = 'CUST'; s.ref = d.so || d.id; });
-  post(gi.id, at, `Goods issue for ${d.id}`, [{acc: d.type === 'Standard' ? '5100' : '5200', dr: gi.value}, {acc: '1310', cr: gi.value}]);
-  log(d.id, `Goods issue posted as ${gi.id}: warehouse stock reduced; inventory ${rp(gi.value)} moved to ${d.type === 'Standard' ? 'COGS' : 'free-of-charge expense'}`, d.lines.map(l => l.serial));
-  d.sos.forEach(s => log(s, `Goods issue ${gi.id} posted for ${d.id}`));
-  if (!silent) toast(`${gi.id} posted for ${d.id}`);
-  return gi;
-}
-
 // billing document with reference to one or more deliveries of the same customer (collective billing)
 function createInvoice(dos, at, silent) {
   const a = at0(at), c = cust(dos[0].cust), lines = [];
@@ -104,16 +71,6 @@ function runBilling(dos, collective) {
   if (!collective) return dos.map(d => createInvoice([d], null, true));
   const g = {}; dos.forEach(d => (g[d.cust] = g[d.cust] || []).push(d));
   return Object.values(g).map(ds_ => createInvoice(ds_, null, true));
-}
-
-function payInvoice(inv, amt, method, silent, at) {
-  amt = Math.min(Math.round(+amt || 0), Math.round(bal(inv))); if (amt <= 0) return;
-  const p = {id: nextNo('pay', 'PAY'), inv: inv.id, date: ds(at0(at)), amt, method};
-  D.payments.push(p); inv.paid += amt; setInvState(inv);
-  post(p.id, at, `Incoming payment ${inv.id} (${method})`, [{acc: PAYACC[method] || '1120', dr: amt}, {acc: '1200', cr: amt}]);
-  log(inv.id, `Payment of ${rp(amt)} (${method}) recorded as ${p.id}; status ${inv.state}`);
-  if (inv.so) log(inv.so, `Payment of ${rp(amt)} for ${inv.id}`);
-  if (!silent) toast('Payment recorded, AR updated');
 }
 
 // cancel a billing document: reverse its accounting document and return the deliveries to the billing due list
@@ -176,33 +133,4 @@ function posCheckout(o, silent) {
   if (o.sessionId) { const s = D.sessions.find(x => x.id === o.sessionId); if (s) { s.sales += total; if (o.method === 'Cash') s.cash += total; } }
   [...new Set(lines.map(l => l.item))].forEach(it => reorderCheck(it, at));
   return p;
-}
-
-/* ================= make to stock: replenishment ================= */
-// FG is produced ahead for stock; Production Planning refills each product up to its minimum stock level
-const availQty = it => D.serials.filter(s => s.item === it && s.status === 'Available').length;
-const resQty = it => D.serials.filter(s => s.item === it && s.status === 'Reserved').length;
-const openProd = it => D.prs.filter(p => p.item === it && ['Requested', 'In Production'].includes(p.state)).reduce((a, p) => a + p.qty, 0);
-const minOf = it => +(item(it).min ?? 4);
-const belowMin = it => availQty(it) < minOf(it);
-const suggestQty = it => Math.max(1, minOf(it) * 2 - availQty(it) - openProd(it));
-function createProdReq(it, qty, reason, at) {
-  const p = {id: nextNo('pr', 'PP'), item: it, qty: Math.max(1, Math.round(+qty || 0)), reason, date: ds(at0(at)), need: ds(addDays(at0(at), 14)), state: 'Requested', spk: '', serials: []};
-  D.prs.push(p); log(p.id, `Production request for stock: ${p.qty} × ${item(it).name} (${reason})`); return p;
-}
-// reorder point: available + already planned below the minimum creates a request
-function reorderCheck(it, at) { if (availQty(it) + openProd(it) < minOf(it)) return createProdReq(it, suggestQty(it), 'Reorder point', at); }
-function startProduction(p, at) {
-  const d = at0(at); p.state = 'In Production'; p.spk = `SPK-${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1, 2)}-${pad(D.spks.length + 1, 3)}`;
-  D.spks.push({id: p.spk, item: p.item, qty: p.qty, status: 'In Progress', created: ds(d), pr: p.id});
-  log(p.id, `SPK ${p.spk} issued for ${p.qty} pcs`);
-}
-function finishProduction(p) {
-  const it = item(p.item), sp = D.spks.find(x => x.id === p.spk); if (sp) sp.status = 'Done';
-  for (let k = 0; k < p.qty; k++) {
-    let n = D.serials.length + 1, sid; do { sid = `${it.id.replace('FG-', '')}-${pad(n++)}`; } while (ser(sid));
-    const w = +(it.bw * (0.95 + ((D.serials.length * 7) % 11) / 100)).toFixed(2);
-    D.serials.push({id: sid, item: it.id, kadar: it.kadar, berat: w, spk: p.spk, loc: 'WFG', status: 'Available', ref: ''}); p.serials.push(sid);
-  }
-  p.state = 'Production Done'; log(p.id, `${p.qty} FG received from QC into the finished goods warehouse (${p.spk})`, p.serials);
 }

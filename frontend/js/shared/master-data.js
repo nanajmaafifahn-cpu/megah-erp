@@ -1,4 +1,4 @@
-/* ================= master data CRUD ================= */
+/* Shared: master data CRUD (customers, products, materials, locations, suppliers…) */
 // One engine for every master table: list rows with Edit / Delete, one modal form for create and update,
 // and a delete that is refused while other documents still use the record.
 const LOCTYPES = ['Production', 'Warehouse', 'Marketing'];

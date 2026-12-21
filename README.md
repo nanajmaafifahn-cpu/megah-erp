@@ -8,13 +8,16 @@ ERP prototype for **PT Megah Abadi**, a gold and silver jewelry company. Built f
 
 ## Modules
 
+The code is organised per ERP module in one repository: `frontend/js/modules/som`, `mm`, `pp` and `fi`, plus `shared` for what every module uses.
+
 | Module | Main screens |
 |---|---|
-| **Sales Order Management** | Dashboard, Inquiries, Quotations, Sales Orders, Approvals, Delivery Due List, Billing Due List, Invoices, Credit & Debit Memos, Customers, POS Cashier, Cashier Sessions, POS Transactions, Sales Analysis, Pricelist, Sales Rules, Organization Structure |
-| **Production Planning** | Stock Replenishment (MTS), Work Orders (SPK) |
-| **Inventory** | Stock Report, Outbound Deliveries, Goods Issues, FG Serial Trace, FG Products, Raw Materials, Locations & Branches |
-| **Finance** | Incoming Payments, Journal Entries, Trial Balance, AR Aging |
-| **Purchasing** | Overview, Purchase Requests, Purchase Orders, Goods Receipts, Supplier Bills, Suppliers |
+| **SOM – Sales Order Management** | Dashboard, Inquiries, Quotations, Sales Orders, Approvals, Delivery Due List, Billing Due List, Invoices, Credit & Debit Memos, Customers, POS Cashier, Cashier Sessions, POS Transactions, Sales Analysis, Pricelist, Sales Rules, Organization Structure |
+| **MM – Material Management** | *Inventory:* Stock Report, Outbound Deliveries, Goods Issues, FG Serial Trace, FG Products, Locations & Branches · *Procurement:* Procurement Overview, Raw Materials, Purchase Requests, Purchase Orders, Goods Receipts, Supplier Bills, Suppliers |
+| **PP – Production Planning** | Stock Replenishment (MTS), Work Orders (SPK) |
+| **FI – Financial Accounting** | Incoming Payments, Journal Entries, Trial Balance, AR Aging |
+
+See [docs/integration.md](docs/integration.md) for how the modules hand documents to each other.
 
 ## Highlights
 
@@ -35,9 +38,9 @@ Each stakeholder signs in with their own account and sees only their menus:
 | Sales | Inquiries, quotations, sales orders, deliveries from the due list, invoices and credit / debit memos, POS |
 | Sales Supervisor | Approvals, pricing, sales rules |
 | Production Planning (PPIC) | Stock replenishment, production requests, work orders |
-| Inventory | Stock, picking, goods issue, serial trace |
-| Finance | Incoming payments, journals, trial balance, AR aging |
-| Purchasing | Requisitions, purchase orders, supplier bills |
+| Inventory (MM) | Stock, picking, goods issue, serial trace, goods receipt |
+| Finance (FI) | Incoming payments, journals, trial balance, AR aging |
+| Purchasing (MM) | Requisitions, purchase orders, supplier bills |
 
 ## Tech stack
 
@@ -50,15 +53,18 @@ Each stakeholder signs in with their own account and sees only their menus:
 
 ```
 megah-erp/
-├── frontend/          The web app (HTML, CSS, JS, assets)
+├── frontend/
+│   ├── index.html
 │   ├── css/
-│   ├── js/
-│   │   ├── core/      Data, business logic, routing
-│   │   ├── features/  Attachments, OCR, barcode, print, Excel
-│   │   ├── views/     Screens per module
-│   │   └── app.js     Rendering, events, boot
-│   └── assets/
-├── docs/              Business process and code structure notes
+│   ├── assets/
+│   └── js/
+│       ├── shared/        Data store, routing, master data, document flow, boot
+│       └── modules/
+│           ├── som/       Sales Order Management
+│           ├── mm/        Material Management (inventory + procurement)
+│           ├── pp/        Production Planning
+│           └── fi/        Financial Accounting
+├── docs/                  Business process, project structure, module integration
 ├── package.json
 └── vercel.json
 ```

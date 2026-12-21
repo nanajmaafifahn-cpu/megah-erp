@@ -1,7 +1,4 @@
-/* ================= views ================= */
-const V = {};
-
-/* ----- dashboard charts (SVG, palette validated for light #fff and dark #171a19 cards) ----- */
+/* SOM: dashboard, inquiries, quotations, sales orders, approvals, POS */
 const compact = v => { const a = Math.abs(v), s = v < 0 ? '-' : ''; return a >= 1e9 ? s + +(a / 1e9).toFixed(1) + 'B' : a >= 1e6 ? s + +(a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? s + Math.round(a / 1e3) + 'K' : s + Math.round(a); };
 const niceStep = raw => { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
 // column path with a 4px rounded data end and a square end on the baseline
@@ -118,7 +115,6 @@ V.approvals = () => {
   `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Customer</th><th class="r">Net value</th><th class="r">Incl. PPN</th><th>Approval reason</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td><a href="#" data-open="so" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td>${esc(cust(s.cust).name)}</td><td class="r">${rp(soTotal(s))}</td><td class="r">${rp(soGross(s))}</td><td class="small">${checkSO(s).filter(i => i.appr).map(i => esc(i.msg)).join('<br>')}${attList(s.id).length ? `<div class="mut" style="margin-top:4px">${attList(s.id).length} attachment(s): ${attList(s.id).map(f => esc(f.type)).join(', ')}</div>` : ''}</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="approve" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Approve / release</button><button class="btn d" data-act="reject" data-id="${esc(s.id)}" ${isSup ? '' : 'disabled'}>Reject</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="mut">No SOs pending approval.</td></tr>'}</tbody></table></div></div>`;
 };
 
-/* ----- sales document form (inquiry / quotation / sales order) ----- */
 function newSO(kind = 'QUO') {
   const r = role(), b = r.branch === 'HO' || !r.branch ? 'HO' : r.branch, c = 'C002', dch = custDch(c);
   return {id: '', kind, cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(today(), +D.rules.leadDays || 7)), po: '', pl: plForDch(dch), date: ds(today()), user: r.name, state: kind === 'INQ' ? 'Open' : 'Draft', lines: [], ref: '', approvedBy: '', note: '', _new: true, ...(kind === 'QUO' ? {validTo: ds(addDays(today(), 14))} : {})};
@@ -228,7 +224,6 @@ V.so = () => {
   </div></div>`;
 }
 
-/* ----- POS ----- */
 V.pos = () => {
   const P = state.pos;
   const myB = role().branch === 'HO' ? 'TP' : role().branch;
@@ -269,3 +264,13 @@ V.posorders = () => { const rows = flt([...D.posOrders].reverse(), p => p.id + b
   const docs = p => { const fs = attList(p.id); return `<div class="acts" style="flex-wrap:nowrap"><button class="btn" data-act="pos-print" data-id="${esc(p.id)}">Receipt</button>${fs.length ? `<button class="btn" data-act="att-view" data-id="${fs[0].id}">Proof</button>` : ['Transfer', 'EDC'].includes(p.method) && sells() ? `<label class="btn" title="Upload transfer / EDC proof">+ Proof<input type="file" accept="image/*,application/pdf" data-att="${esc(p.id)}" data-atype="Transfer / EDC proof" hidden></label>` : ''}</div>`; };
   return CP('POS Transactions', SR('Search number, location, serial…') + XBTN('posorders')) + `<div class="card"><div class="scroll"><table><thead><tr><th>Number</th><th>Time</th><th>Location</th><th>Customer</th><th>Item</th><th>Method</th><th class="r">Total</th><th>Documents</th></tr></thead><tbody>
   ${rows.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${fmtT(p.t)}</td><td>${esc(br(p.branch).name)}</td><td>${esc(cust(p.cust).name)}</td><td class="small">${p.lines.map(l => `<a href="#" data-trace="${esc(l.serial)}">${esc(l.serial)}</a>`).join(', ')}</td><td>${esc(p.method)}</td><td class="r">${rp(p.total)}</td><td>${docs(p)}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No transactions yet.</td></tr>'}</tbody></table></div></div>`; };
+function scanToCart(code) {
+  const P = state.pos; code = code.trim(); if (!code) return;
+  const s = ser(code); const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
+  if (!s) return toast(`Barcode ${code} not recognized`, true);
+  if (P.cart.some(c => c.serial === s.id)) return toast('Item is already in the cart', true);
+  if (s.status !== 'Available') return toast(`${s.id} has status ${s.status} (${s.ref})`, true);
+  if (s.loc !== l.id) return toast(`${s.id} is at ${loc(s.loc).name}, not at this display`, true);
+  P.cart.push({serial: s.id, item: s.item, berat: s.berat, disc: 0}); render();
+  const i = $('#scan'); if (i) i.focus();
+}

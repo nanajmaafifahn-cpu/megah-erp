@@ -1,4 +1,4 @@
-/* ================= document flow ================= */
+/* Shared: document flow across SOM, MM, PP and FI */
 // find the first document of the chain (inquiry / quotation / order, POS sale, or a delivery without reference)
 function flowRoot(id) {
   let s = doc(id); if (s) { while (s.ref && doc(s.ref)) s = doc(s.ref); return {t: 'sd', o: s}; }

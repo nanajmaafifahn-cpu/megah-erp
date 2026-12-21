@@ -1,4 +1,4 @@
-/* ================= master & seed data ================= */
+/* Shared: roles, master data, data store (localStorage) and cross-module helpers */
 const ROLES = [
   {id: 'sales', name: 'Sales', branch: 'HO', u: 'sales', pw: 'sales123'},
   {id: 'sup', name: 'Sales Supervisor', branch: 'HO', u: 'supervisor', pw: 'super123'},
@@ -108,7 +108,6 @@ const live = i => i.state !== 'Cancelled';
 const arOpen = cid => D.invoices.filter(i => i.cust === cid && live(i)).reduce((a, i) => a + Math.max(0, bal(i)), 0);
 const availBy = itemId => { const m = {}; D.serials.filter(s => s.item === itemId && s.status === 'Available').forEach(s => m[s.loc] = (m[s.loc] || 0) + 1); return m; };
 
-/* ---------- sales document types, tax, org structure, accounting ---------- */
 const KIND = {INQ: 'Inquiry', QUO: 'Quotation', SO: 'Sales Order'};
 const KLIST = {INQ: 'inquiries', QUO: 'quotations', SO: 'orders'};
 const KNUM = {INQ: ['inq', 'IN'], QUO: ['quo', 'QT'], SO: ['so', 'SO']};
@@ -126,21 +125,10 @@ const shipFor = b => (D.shipPts.find(p => p.branch === b) || D.shipPts[0]).id;
 const shp = id => D.shipPts.find(p => p.id === id) || {name: id || '–'};
 const orgName = (k, id) => ((D.org[k] || []).find(x => x.id === id) || {}).name || id || '–';
 const salesArea = so => `${so.sorg || '1000'} / ${so.dch || custDch(so.cust)} / ${so.div || '00'}`;
-const costOf = s => Math.round((+s.berat || 0) * (D.stdCost[s.kadar] || 0));
-const accName = a => (D.coa.find(x => x.id === a) || {}).name || a;
-const PAYACC = {Cash: '1110', Transfer: '1120', Giro: '1120', EDC: '1130'};
 const doc = id => D.sos.find(x => x.id === id);
 const dlv = id => D.dos.find(x => x.id === id);
 const invOf = id => D.invoices.find(x => x.id === id);
 const at0 = at => at ? new Date(at) : today();
-// post a balanced accounting document (amounts are whole rupiah)
-function post(ref, at, text, lines) {
-  const L = lines.map(l => ({acc: l.acc, dr: Math.round(l.dr || 0), cr: Math.round(l.cr || 0)})).filter(l => l.dr || l.cr);
-  if (!L.length) return null;
-  const je = {id: nextNo('je', 'JE'), cc: D.org.cc.id, date: ds(at0(at)), ref, text, lines: L, user: role().name};
-  D.journals.push(je); return je;
-}
-const setInvState = i => { if (!live(i)) return; const b = bal(i); i.state = b <= 1 ? 'Paid' : (i.paid || i.credit) ? 'Partial' : 'Unpaid'; };
 // confirmed delivery date: make-to-stock, so goods ship from stock on the requested date
 const confDate = so => so.reqDate || so.date;
 const openLines = so => so.lines.map((l, i) => ({so, l, i})).filter(x => x.l.serial && !x.l.do);
@@ -151,45 +139,3 @@ const salesRows = () => [
   ...D.memos.map(m => { const i = invOf(m.inv) || {}; return {date: m.date, cust: m.cust, net: -m.net, so: i.so, pos: i.pos, lines: m.lines.map(l => ({...l, sub: -l.sub}))}; })];
 const rowBranch = r => r.so ? (doc(r.so) || {}).branch : (D.posOrders.find(p => p.id === r.pos) || {}).branch;
 const catOf = l => item(l.item).cat || 'Other charges';
-
-
-/* ---------- completed order history: n sales orders that went through every step ---------- */
-// inquiry > quotation > sales order (> supervisor approval) > delivery > picking > goods issue > invoice > payment > done,
-// with make-to-stock replenishment (production request > SPK > FG received) whenever stock drops below the minimum
-function seedCompleted(n = 30) {
-  const saved = state.role, sales = ROLES.find(r => r.id === 'sales').name;
-  const custs = ['C002', 'C003', 'C004', 'C005', 'C006', 'C001'];
-  const avail = (it, used) => D.serials.find(s => s.item === it && s.status === 'Available' && SALE_LOCS.includes(s.loc) && !used.has(s.id));
-  for (let k = 0; k < n; k++) {
-    const days = 60 - 2 * k, d0 = addDays(today(), -days), c = custs[k % custs.length], cu = cust(c), b = cu.branch || 'HO', dch = custDch(c), logFrom = D.logs.length;
-    const its = [D.items[k % D.items.length].id]; if (k % 3 === 0) its.push(D.items[(k * 7 + 3) % D.items.length].id);
-    state.role = 'sales';
-    // inquiry
-    const used = new Set(), lines = [];
-    its.forEach((it, j) => { const s = avail(it, used); if (s) { used.add(s.id); lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: (k + j) % 4 === 0 ? 2 : 0}); } });
-    if (!lines.length) continue;
-    const inq = {id: nextNo(...KNUM.INQ), kind: 'INQ', cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(d0, D.rules.leadDays)), po: '', pl: plForDch(dch), date: ds(addDays(d0, -2)), user: sales, state: 'Open', lines, ref: '', approvedBy: '', note: 'Customer request by phone / WhatsApp'};
-    D.sos.push(inq); log(inq.id, 'Inquiry created');
-    // quotation > sent > sales order
-    const quo = copyDoc(inq, 'QUO', addDays(d0, -1)); inq.state = 'Quoted'; quo.state = 'Quotation Sent'; log(quo.id, `Quotation sent to ${cu.name}`);
-    const so = copyDoc(quo, 'SO', d0); quo.state = 'Ordered'; so.po = `PO-${c}-${pad(k + 1, 2)}`;
-    const appr = checkSO(so).filter(i => i.appr);
-    if (appr.length) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: ' + appr.map(i => i.msg).join(' ')); so.approvedBy = ROLES.find(r => r.id === 'sup').name; log(so.id, `Approved and released by ${so.approvedBy}`); }
-    confirmSO(so, true, d0);
-    // make to stock: PPIC refills what dropped below the minimum
-    state.role = 'ppic';
-    D.prs.filter(p => p.state === 'Requested').forEach(p => { startProduction(p, d0); finishProduction(p); });
-    // delivery > picking > goods issue
-    state.role = 'sales';
-    const d = createDelivery({type: 'Standard', cust: c, shipPt: so.shipPt, refs: so.lines.map((_, i) => ({so, i})), at: d0}, true);
-    state.role = 'gudang';
-    d.lines.forEach(l => { l.ok = true; log(d.id, `Serial ${l.serial} picked`, [l.serial]); }); d.state = 'Picked'; log(d.id, 'Picking complete: picked quantity = delivery quantity');
-    postGI(d, addDays(d0, 1), true);
-    // invoice (SOM) > payment (Finance) > done
-    state.role = 'sales'; const inv = createInvoice([d], addDays(d0, 1), true);
-    state.role = 'fin'; const payAt = addDays(d0, Math.min(3 + (k % 3) * 2, days)); payInvoice(inv, inv.total, ['Transfer', 'Transfer', 'Cash', 'EDC'][k % 4], true, payAt);
-    state.role = 'sales'; so.state = 'Done'; log(so.id, 'Order completed: delivered, billed and paid');
-    D.logs.slice(logFrom).forEach((l, i) => l.t = +at0(d0) + 9 * 3600000 + i * 60000);
-  }
-  state.role = saved;
-}

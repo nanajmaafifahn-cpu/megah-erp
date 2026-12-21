@@ -22,7 +22,9 @@ Inquiry → Quotation → Sales Order → (Supervisor approval) → Outbound Del
 
 ## Module boundaries
 
-Sales Order Management covers everything from the inquiry to the invoice (as in SAP SD): it triggers stock replenishment requests for Production Planning when stock runs low, hands deliveries to Inventory and invoices to Finance. Inventory picks and posts the goods issue; Finance records payments and keeps the books.
+Modules: **SOM** (Sales Order Management), **MM** (Material Management: inventory and procurement), **PP** (Production Planning) and **FI** (Financial Accounting).
+
+Sales Order Management covers everything from the inquiry to the invoice (as in SAP SD): it triggers stock replenishment requests for Production Planning when stock runs low, hands deliveries to MM and invoices to FI. MM picks and posts the goods issue; FI records payments and keeps the books.
 
 ## Production strategy: make to stock (MTS)
 

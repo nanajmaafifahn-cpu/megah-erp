@@ -1,4 +1,4 @@
-/* ================= render & events ================= */
+/* Shared: rendering, event handlers, login and boot */
 function render() {
   if (!VIEWS_OK.has(state.view) || !can(state.view)) { state.view = HOME[state.role] || 'dashboard'; state.id = null; try { history.replaceState(null, '', '#' + state.view); } catch (e) {} }
   renderNav();
@@ -23,28 +23,6 @@ function curSO() { return state.draft || D.sos.find(s => s.id === state.id); }
 function persistDraft(so) {
   if (so._new) { delete so._new; const k = kindOf(so); so.kind = k; so.id = nextNo(...KNUM[k]); D.sos.push(so); log(so.id, `${KIND[k]} created`); state.draft = null; state.id = so.id; }
   return so;
-}
-
-function scanToCart(code) {
-  const P = state.pos; code = code.trim(); if (!code) return;
-  const s = ser(code); const l = D.locations.find(x => x.branch === P.branch && x.type === 'Marketing');
-  if (!s) return toast(`Barcode ${code} not recognized`, true);
-  if (P.cart.some(c => c.serial === s.id)) return toast('Item is already in the cart', true);
-  if (s.status !== 'Available') return toast(`${s.id} has status ${s.status} (${s.ref})`, true);
-  if (s.loc !== l.id) return toast(`${s.id} is at ${loc(s.loc).name}, not at this display`, true);
-  P.cart.push({serial: s.id, item: s.item, berat: s.berat, disc: 0}); render();
-  const i = $('#scan'); if (i) i.focus();
-}
-
-function pickScan(d, code) {
-  code = code.trim(); const l = d.lines.find(x => x.serial === code);
-  if (state.role !== 'gudang') return toast('Only Inventory can pick deliveries', true);
-  if (d.state !== 'Ready to Pick') return toast(`${d.id} is already ${d.state.toLowerCase()}`, true);
-  if (!l) return toast(`Serial ${code} does not match this delivery`, true);
-  if (l.ok) return toast('Serial already scanned', true);
-  l.ok = true; log(d.id, `Serial ${code} picked`, [code]);
-  if (d.lines.every(x => x.ok)) { d.state = 'Picked'; log(d.id, 'Picking complete: picked quantity = delivery quantity'); toast('Picking complete: post the goods issue'); }
-  render(); const i = $('#pick'); if (i) i.focus();
 }
 
 document.addEventListener('click', e => {
@@ -370,7 +348,6 @@ document.addEventListener('focusout', () => { $('#tip').style.display = 'none'; 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 $('#reset').addEventListener('click', () => { if (!confirm('Reset all data to the starting point (master data, opening stock and 30 completed orders)?')) return; D = seed(); seedPurchasing(); seedCompleted(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('Data reset to the starting point'); go('dashboard'); });
 
-/* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
 function startSession(r) {
   state.role = r.id; state.pos = null; state.draft = null;

@@ -1,4 +1,4 @@
-/* ----- Purchasing ----- */
+/* MM – Procurement screens: overview, raw materials, PR, PO, goods receipts, supplier bills, suppliers */
 const lowStock = m => m.stock < m.min;
 const onOrder = id => D.porders.filter(p => p.mat === id && p.state === 'Ordered').reduce((a, p) => a + p.qty, 0);
 const matRows = () => D.materials.map(m => `<tr><td><b>${esc(m.name)}</b><div class="avail">${esc(m.id)}</div></td><td class="r">${qtyU(m.stock, m.id)}</td><td class="r">${qtyU(m.min, m.id)}</td><td class="r">${onOrder(m.id) ? qtyU(onOrder(m.id), m.id) : '–'}</td><td>${esc(sup(m.sup).name)}</td><td>${tagState(lowStock(m) ? 'Low stock' : 'OK')}</td><td class="r">${lowStock(m) && ['ppic', 'pur'].includes(state.role) ? `<button class="btn" data-act="preq-new" data-mat="${m.id}">Request purchase</button>` : ''}</td></tr>`).join('');
@@ -9,7 +9,7 @@ V.purchasing = () => {
   const ap = D.bills.filter(b => b.state === 'Unpaid').reduce((a, b) => a + b.total, 0);
   const low = D.materials.filter(lowStock).length;
   const spend = D.porders.filter(p => p.date >= ds(new Date(today().getFullYear(), today().getMonth(), 1))).reduce((a, p) => a + p.total, 0);
-  return CP('Purchasing Overview') + `<div class="grid g4" style="margin-bottom:14px">
+  return CP('Procurement Overview') + `<div class="grid g4" style="margin-bottom:14px">
     <div class="card kpi hi"><div class="mut small">Purchases this month</div><div class="n">${rp(spend)}</div></div>
     <div class="card kpi"><div class="mut small">Open purchase requests</div><div class="n">${openPR}</div><div class="small mut">Waiting for a PO</div></div>
     <div class="card kpi"><div class="mut small">POs awaiting receipt</div><div class="n">${waitGR.length}</div><div class="small mut">${rp(waitGR.reduce((a, p) => a + p.total, 0))}</div></div>
@@ -40,4 +40,3 @@ V.bills = () => { const rows = flt([...D.bills].reverse(), b => b.id + b.po + su
   ${rows.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.po)}</td><td>${esc(sup(b.sup).name)}</td><td>${fmtD(b.date)}</td><td>${fmtD(b.due)}</td><td class="r">${rp(b.total)}</td><td>${tagState(b.state)}</td><td class="r">${b.state === 'Unpaid' ? (state.role === 'fin' ? `<button class="btn g" data-act="bill-pay" data-id="${esc(b.id)}">Pay</button>` : '<span class="small mut">Awaiting Finance</span>') : `<span class="small">Paid ${fmtD(b.paid)}</span>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No supplier bills yet.</td></tr>'}</tbody></table></div></div>`; };
 V.suppliers = () => { const rows = flt(D.suppliers, s => s.id + s.name + s.cat);
   return CP('Suppliers', SR('Search suppliers…') + mdNew('suppliers')) + mdTable('suppliers', [['Code', s => esc(s.id)], ['Name', s => `<b>${esc(s.name)}</b>`], ['Supplies', s => esc(s.cat)], ['Phone', s => esc(s.phone)], ['Payment terms', s => s.termin ? s.termin + ' days' : 'Cash', 1], ['Purchase orders', s => D.porders.filter(p => p.sup === s.id).length, 1], ['Unpaid bills', s => rp(D.bills.filter(b => b.sup === s.id && b.state === 'Unpaid').reduce((a, b) => a + b.total, 0)), 1]], rows); };
-V.locations = () => CP('Locations & Branches', mdNew('locations', '+ New location')) + `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px">` + mdTable('locations', [['Code', l => esc(l.id)], ['Stock location', l => `<b>${esc(l.name)}</b>`], ['Type', l => esc(l.type)], ['Branch', l => esc(br(l.branch).name)], ['Available serials', l => D.serials.filter(s => s.loc === l.id && s.status === 'Available').length, 1]]) + mdTable('branches', [['Code', b => `<b>${esc(b.id)}</b>`], ['Branch', b => esc(b.name)]], null, 'Branches') + `</div>`;
