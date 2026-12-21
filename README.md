@@ -4,7 +4,7 @@ ERP prototype for **PT Megah Abadi**, a gold and silver jewelry company. Built f
 
 **Live demo:** https://megah-erp.vercel.app
 
-> The app starts with master data (customers, products, locations, suppliers) and opening FG stock, but no transactions. Data is stored only in your browser; use **Reset data** in the footer to clear all transactions and start fresh.
+> The app starts with master data (customers, products, locations, suppliers), opening FG stock and **30 completed sample orders**, each taken through every step: inquiry, quotation, sales order, approval where needed, delivery, picking, goods issue, invoice, payment, plus the make-to-stock production that refilled the stock. Data is stored only in your browser; use **Reset data** in the footer to return to this starting point.
 
 ## Modules
 

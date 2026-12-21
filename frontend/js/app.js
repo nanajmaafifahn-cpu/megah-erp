@@ -368,7 +368,7 @@ document.addEventListener('mousemove', e => { const el = e.target.closest && e.t
 document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); tipShow(el, r.left + r.width / 2, r.top); } });
 document.addEventListener('focusout', () => { $('#tip').style.display = 'none'; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('#reset').addEventListener('click', () => { if (!confirm('Clear all transactions and start fresh? Master data and opening stock are kept.')) return; D = seed(); seedPurchasing(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('All transactions cleared: starting fresh'); go('dashboard'); });
+$('#reset').addEventListener('click', () => { if (!confirm('Reset all data to the starting point (master data, opening stock and 30 completed orders)?')) return; D = seed(); seedPurchasing(); seedCompleted(); FILES = []; saveFiles(); state.pos = null; state.draft = null; toast('Data reset to the starting point'); go('dashboard'); });
 
 /* ================= boot ================= */
 const SKEY = 'megah-erp-som-user';
@@ -387,7 +387,7 @@ $('#loginF').addEventListener('submit', e => {
 });
 $('#logout').addEventListener('click', () => { try { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); } catch (e) {} closeModal(); document.body.classList.add('out'); state.view = 'dashboard'; state.id = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('#lu').focus(); });
 D = load();
-if (!D || !D.serials) { D = seed(); seedPurchasing(); }
+if (!D || !D.serials) { D = seed(); seedPurchasing(); seedCompleted(); }
 if (!D.suppliers) seedPurchasing();
 // fill letterhead and customer addresses into data saved before they existed
 D.org.cc = {...COMPANY, ...D.org.cc}; D.org.dch.forEach(d => { if (!d.pl) d.pl = d.id === '20' ? 'RES' : 'RET'; }); D.customers.forEach(c => { if (c.addr == null) c.addr = CUST_ADDR[c.id] || ''; });

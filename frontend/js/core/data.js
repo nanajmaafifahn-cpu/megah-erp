@@ -7,7 +7,7 @@ const ROLES = [
   {id: 'fin', name: 'Finance', branch: 'HO', u: 'finance', pw: 'finance123'},
   {id: 'pur', name: 'Purchasing', branch: 'HO', u: 'purchasing', pw: 'purchasing123'},
 ];
-const KEY = 'megah-erp-som-v4';
+const KEY = 'megah-erp-som-v5';
 // letterhead data for printed documents (sample company data for the course project)
 const COMPANY = {id: '1000', name: 'PT Megah Abadi', cur: 'IDR', addr: 'Jl. Kemang Raya No. 18, Jakarta Selatan 12730', phone: '(021) 555-0188', email: 'sales@megahabadi.co.id', npwp: '01.234.567.8-012.000'};
 const CUST_ADDR = {C001: '', C002: 'Jl. Pasar Baru No. 45, Jakarta Pusat 10710', C003: 'Jl. Pemuda No. 112, Semarang 50132', C004: 'Jl. Otto Iskandardinata No. 77, Bandung 40251', C005: 'Jl. Bintaro Utama 3 No. 9, Tangerang Selatan 15225', C006: 'Jl. Raya Darmo No. 30, Surabaya 60264'};
@@ -152,3 +152,44 @@ const salesRows = () => [
 const rowBranch = r => r.so ? (doc(r.so) || {}).branch : (D.posOrders.find(p => p.id === r.pos) || {}).branch;
 const catOf = l => item(l.item).cat || 'Other charges';
 
+
+/* ---------- completed order history: n sales orders that went through every step ---------- */
+// inquiry > quotation > sales order (> supervisor approval) > delivery > picking > goods issue > invoice > payment > done,
+// with make-to-stock replenishment (production request > SPK > FG received) whenever stock drops below the minimum
+function seedCompleted(n = 30) {
+  const saved = state.role, sales = ROLES.find(r => r.id === 'sales').name;
+  const custs = ['C002', 'C003', 'C004', 'C005', 'C006', 'C001'];
+  const avail = (it, used) => D.serials.find(s => s.item === it && s.status === 'Available' && SALE_LOCS.includes(s.loc) && !used.has(s.id));
+  for (let k = 0; k < n; k++) {
+    const days = 60 - 2 * k, d0 = addDays(today(), -days), c = custs[k % custs.length], cu = cust(c), b = cu.branch || 'HO', dch = custDch(c), logFrom = D.logs.length;
+    const its = [D.items[k % D.items.length].id]; if (k % 3 === 0) its.push(D.items[(k * 7 + 3) % D.items.length].id);
+    state.role = 'sales';
+    // inquiry
+    const used = new Set(), lines = [];
+    its.forEach((it, j) => { const s = avail(it, used); if (s) { used.add(s.id); lines.push({item: it, serial: s.id, berat: s.berat, qty: 1, disc: (k + j) % 4 === 0 ? 2 : 0}); } });
+    if (!lines.length) continue;
+    const inq = {id: nextNo(...KNUM.INQ), kind: 'INQ', cust: c, branch: b, sorg: '1000', dch, div: '00', shipPt: shipFor(b), reqDate: ds(addDays(d0, D.rules.leadDays)), po: '', pl: plForDch(dch), date: ds(addDays(d0, -2)), user: sales, state: 'Open', lines, ref: '', approvedBy: '', note: 'Customer request by phone / WhatsApp'};
+    D.sos.push(inq); log(inq.id, 'Inquiry created');
+    // quotation > sent > sales order
+    const quo = copyDoc(inq, 'QUO', addDays(d0, -1)); inq.state = 'Quoted'; quo.state = 'Quotation Sent'; log(quo.id, `Quotation sent to ${cu.name}`);
+    const so = copyDoc(quo, 'SO', d0); quo.state = 'Ordered'; so.po = `PO-${c}-${pad(k + 1, 2)}`;
+    const appr = checkSO(so).filter(i => i.appr);
+    if (appr.length) { so.state = 'Pending Approval'; log(so.id, 'Submitted for approval: ' + appr.map(i => i.msg).join(' ')); so.approvedBy = ROLES.find(r => r.id === 'sup').name; log(so.id, `Approved and released by ${so.approvedBy}`); }
+    confirmSO(so, true, d0);
+    // make to stock: PPIC refills what dropped below the minimum
+    state.role = 'ppic';
+    D.prs.filter(p => p.state === 'Requested').forEach(p => { startProduction(p, d0); finishProduction(p); });
+    // delivery > picking > goods issue
+    state.role = 'sales';
+    const d = createDelivery({type: 'Standard', cust: c, shipPt: so.shipPt, refs: so.lines.map((_, i) => ({so, i})), at: d0}, true);
+    state.role = 'gudang';
+    d.lines.forEach(l => { l.ok = true; log(d.id, `Serial ${l.serial} picked`, [l.serial]); }); d.state = 'Picked'; log(d.id, 'Picking complete: picked quantity = delivery quantity');
+    postGI(d, addDays(d0, 1), true);
+    // invoice (SOM) > payment (Finance) > done
+    state.role = 'sales'; const inv = createInvoice([d], addDays(d0, 1), true);
+    state.role = 'fin'; const payAt = addDays(d0, Math.min(3 + (k % 3) * 2, days)); payInvoice(inv, inv.total, ['Transfer', 'Transfer', 'Cash', 'EDC'][k % 4], true, payAt);
+    state.role = 'sales'; so.state = 'Done'; log(so.id, 'Order completed: delivered, billed and paid');
+    D.logs.slice(logFrom).forEach((l, i) => l.t = +at0(d0) + 9 * 3600000 + i * 60000);
+  }
+  state.role = saved;
+}

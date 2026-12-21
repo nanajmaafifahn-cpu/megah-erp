@@ -1,6 +1,6 @@
 # Project structure
 
-The application is a static single-page app: plain HTML, CSS and JavaScript with no build step. Data is kept in the browser's `localStorage`; the app starts with master data and opening stock but no transactions.
+The application is a static single-page app: plain HTML, CSS and JavaScript with no build step. Data is kept in the browser's `localStorage`; the app starts with master data, opening stock and 30 completed sample orders (`seedCompleted` in `data.js`).
 
 ```
 frontend/
